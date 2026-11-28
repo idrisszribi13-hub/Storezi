@@ -796,13 +796,19 @@
         const tbody = document.getElementById('movie-apis-table-body');
         tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4">جاري التحميل...</td></tr>';
         try {
-            const snapshot = await db.collection('movie_series_apis').orderBy('created_at', 'desc').get();
+            const snapshot = await db.collection('movie_series_apis').get();
             if (snapshot.empty) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">لا توجد APIs مضافة حالياً.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">لا توجد APIs مضافة حالياً. ابدأ بإضافة أول API.</td></tr>';
                 return;
             }
+            let docs = snapshot.docs;
+            docs.sort((a, b) => {
+                const ta = a.data().created_at?.toMillis?.() || 0;
+                const tb = b.data().created_at?.toMillis?.() || 0;
+                return tb - ta;
+            });
             let html = '';
-            snapshot.forEach(doc => {
+            docs.forEach(doc => {
                 const d = doc.data();
                 const id = doc.id;
                 const typeText = d.type === 'movies' ? '🎥 أفلام' : d.type === 'series' ? '📺 مسلسلات' : '🎬 أفلام ومسلسلات';
@@ -822,7 +828,7 @@
             tbody.innerHTML = html;
         } catch (e) {
             console.error(e);
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">حدث خطأ أثناء الجلب.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">حدث خطأ أثناء الجلب: ${e.message}</td></tr>`;
         }
     }
 
