@@ -82,6 +82,11 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a href="#" class="nav-link" id="tab-movie-apis-btn" onclick="switchTab('movie-apis')">
+                        <i class="fa-solid fa-film text-danger me-2"></i> إدارة روابط الأفلام (APIs)
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-schedule-btn" onclick="switchTab('schedule')">
                         <i class="fa-solid fa-clock me-2"></i> جدولة الإشعارات
                     </a>
@@ -312,6 +317,76 @@
                         <div class="card card-custom p-4 text-center">
                             <h6 class="text-muted fw-bold">حالة النظام</h6>
                             <h2 class="fw-bold text-success mt-2">متصل 🟢</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- إدارة روابط الأفلام والمسلسلات والـ APIs (قديم وجديد) -->
+            <div id="sec-movie-apis" class="tab-sec d-none">
+                <h3 class="fw-bold mb-4"><i class="fa-solid fa-film text-danger me-2"></i> إدارة روابط الأفلام والمسلسلات والـ APIs (قديم وجديد)</h3>
+
+                <div class="row mb-4">
+                    <div class="col-lg-5 mb-3">
+                        <div class="card card-custom p-4">
+                            <h5 class="fw-bold mb-3" id="movie-api-form-title"><i class="fa-solid fa-plus-circle text-success me-2"></i> إضافة API أو رابط جديد</h5>
+                            <form id="movie-api-form" onsubmit="saveMovieApi(event)">
+                                <input type="hidden" id="movie-api-id" value="">
+                                <div class="mb-3">
+                                    <label for="api-name" class="form-label fw-semibold">اسم السيرفر / الـ API</label>
+                                    <input type="text" class="form-control" id="api-name" placeholder="مثال: FaselHD Main API / MyCima New API" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="api-url" class="form-label fw-semibold">رابط الـ API الأساسي (Base URL)</label>
+                                    <input type="url" class="form-control" id="api-url" placeholder="https://example.com/api/v1" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="api-type" class="form-label fw-semibold">نوع المحتوى</label>
+                                    <select class="form-select" id="api-type">
+                                        <option value="both">🎬 أفلام ومسلسلات معاً</option>
+                                        <option value="movies">🎥 أفلام فقط</option>
+                                        <option value="series">📺 مسلسلات فقط</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="api-version-type" class="form-label fw-semibold">إصدار الـ API</label>
+                                    <select class="form-select" id="api-version-type">
+                                        <option value="new">✨ جديد (New API)</option>
+                                        <option value="old">🔄 قديم / احتياطي (Legacy API)</option>
+                                    </select>
+                                </div>
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="api-active" checked>
+                                    <label class="form-check-label fw-semibold" for="api-active">تفعيل الـ API (نشط)</label>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-danger-custom fw-bold flex-grow-1" id="btn-save-movie-api">
+                                        <i class="fa-solid fa-floppy-disk me-2"></i> حفظ الـ API
+                                    </button>
+                                    <button type="button" class="btn btn-secondary d-none" id="btn-cancel-movie-api" onclick="resetMovieApiForm()">إلغاء</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="col-lg-7">
+                        <div class="card card-custom p-4">
+                            <h5 class="fw-bold mb-3"><i class="fa-solid fa-list me-2"></i> قائمة الروابط والـ APIs المضافة</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>الاسم</th>
+                                            <th>الرابط</th>
+                                            <th>النوع والإصدار</th>
+                                            <th>الحالة</th>
+                                            <th>الإجراءات</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="movie-apis-table-body">
+                                        <tr><td colspan="5" class="text-center text-muted py-4">جاري تحميل الـ APIs...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -713,6 +788,115 @@
         if (tab === 'iptv') loadIPTVChannels();
         if (tab === 'ads') loadAdsConfig();
         if (tab === 'predictions') loadPredictions();
+        if (tab === 'movie-apis') loadMovieApis();
+    }
+
+    async function loadMovieApis() {
+        if (!db) return;
+        const tbody = document.getElementById('movie-apis-table-body');
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4">جاري التحميل...</td></tr>';
+        try {
+            const snapshot = await db.collection('movie_series_apis').orderBy('created_at', 'desc').get();
+            if (snapshot.empty) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">لا توجد APIs مضافة حالياً.</td></tr>';
+                return;
+            }
+            let html = '';
+            snapshot.forEach(doc => {
+                const d = doc.data();
+                const id = doc.id;
+                const typeText = d.type === 'movies' ? '🎥 أفلام' : d.type === 'series' ? '📺 مسلسلات' : '🎬 أفلام ومسلسلات';
+                const verText = d.version_type === 'new' ? '<span class="badge bg-success">جديد</span>' : '<span class="badge bg-secondary">قديم</span>';
+                const statusBadge = d.active ? '<span class="badge bg-primary">نشط</span>' : '<span class="badge bg-danger">متوقف</span>';
+                html += `<tr>
+                    <td class="fw-bold">${d.name || ''}</td>
+                    <td><a href="${d.url}" target="_blank" class="text-decoration-none text-truncate d-inline-block" style="max-width: 200px;">${d.url}</a></td>
+                    <td>${typeText} <br> ${verText}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="editMovieApi('${id}', '${escapeAttr(d.name)}', '${d.url}', '${d.type}', '${d.version_type}', ${d.active})"><i class="fa-solid fa-pen"></i></button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteMovieApi('${id}')"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">حدث خطأ أثناء الجلب.</td></tr>';
+        }
+    }
+
+    async function saveMovieApi(e) {
+        e.preventDefault();
+        if (!db) {
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
+            return;
+        }
+        const id = document.getElementById('movie-api-id').value;
+        const name = document.getElementById('api-name').value;
+        const url = document.getElementById('api-url').value;
+        const type = document.getElementById('api-type').value;
+        const versionType = document.getElementById('api-version-type').value;
+        const active = document.getElementById('api-active').checked;
+
+        try {
+            const data = {
+                name,
+                url,
+                type,
+                version_type: versionType,
+                active,
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            if (id) {
+                await db.collection('movie_series_apis').doc(id).update(data);
+                showAlert('تم تحديث الـ API بنجاح!', 'success');
+            } else {
+                data.created_at = firebase.firestore.FieldValue.serverTimestamp();
+                await db.collection('movie_series_apis').add(data);
+                showAlert('تم إضافة الـ API بنجاح!', 'success');
+            }
+            resetMovieApiForm();
+            loadMovieApis();
+        } catch (err) {
+            console.error(err);
+            showAlert('فشل الحفظ: ' + err.message, 'danger');
+        }
+    }
+
+    function editMovieApi(id, name, url, type, versionType, active) {
+        document.getElementById('movie-api-id').value = id;
+        document.getElementById('api-name').value = name;
+        document.getElementById('api-url').value = url;
+        document.getElementById('api-type').value = type;
+        document.getElementById('api-version-type').value = versionType;
+        document.getElementById('api-active').checked = active;
+        document.getElementById('movie-api-form-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-primary me-2"></i> تعديل الـ API';
+        document.getElementById('btn-save-movie-api').innerHTML = '<i class="fa-solid fa-floppy-disk me-2"></i> تحديث الـ API';
+        document.getElementById('btn-cancel-movie-api').classList.remove('d-none');
+    }
+
+    function resetMovieApiForm() {
+        document.getElementById('movie-api-form').reset();
+        document.getElementById('movie-api-id').value = '';
+        document.getElementById('movie-api-form-title').innerHTML = '<i class="fa-solid fa-plus-circle text-success me-2"></i> إضافة API أو رابط جديد';
+        document.getElementById('btn-save-movie-api').innerHTML = '<i class="fa-solid fa-floppy-disk me-2"></i> حفظ الـ API';
+        document.getElementById('btn-cancel-movie-api').classList.add('d-none');
+    }
+
+    async function deleteMovieApi(id) {
+        if (!confirm('هل أنت متأكد من حذف هذا الـ API؟')) return;
+        try {
+            await db.collection('movie_series_apis').doc(id).delete();
+            showAlert('تم الحذف بنجاح', 'success');
+            loadMovieApis();
+        } catch (e) {
+            showAlert('خطأ أثناء الحذف', 'danger');
+        }
+    }
+
+    function escapeAttr(str) {
+        return (str || '').replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
 
     async function loadAnalytics() {
