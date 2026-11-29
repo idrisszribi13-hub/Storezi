@@ -326,6 +326,30 @@
             <div id="sec-movie-apis" class="tab-sec d-none">
                 <h3 class="fw-bold mb-4"><i class="fa-solid fa-film text-danger me-2"></i> إدارة روابط الأفلام والمسلسلات والـ APIs (قديم وجديد)</h3>
 
+                <!-- 1. إعدادات الرابط والـ API الأساسي الحالي المستخدم في التطبيق -->
+                <div class="card card-custom p-4 mb-4">
+                    <h5 class="fw-bold mb-3"><i class="fa-solid fa-link text-primary me-2"></i> إعدادات الرابط الأساسي الحالي (Backend API Base Settings)</h5>
+                    <form onsubmit="saveAppSettings(event)">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="setting-base-url" class="form-label fw-semibold">رابط الـ API الأساسي الحالي (Base URL)</label>
+                                <input type="url" class="form-control" id="setting-base-url" value="https://fashd.com/faselhd15/public/api" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label for="setting-api-key" class="form-label fw-semibold">مفتاح API Key</label>
+                                <input type="text" class="form-control" id="setting-api-key" value="p2lbgWkFrykA4QyUmpHihzmc5BNzIABq" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label for="setting-bearer-token" class="form-label fw-semibold">مفتاح Bearer Token</label>
+                                <input type="text" class="form-control" id="setting-bearer-token" value="AuHLIRR82MvrdTTeaQKUxdA7mlNuk0WD6NnX2ffpn0wqeMP5zwkCClOHClRIbCFf" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary fw-bold px-4">
+                            <i class="fa-solid fa-floppy-disk me-2"></i> حفظ وتحديث الإعدادات الأساسية لجميع المستخدمين
+                        </button>
+                    </form>
+                </div>
+
                 <div class="row mb-4">
                     <div class="col-lg-5 mb-3">
                         <div class="card card-custom p-4">
@@ -337,8 +361,8 @@
                                     <input type="text" class="form-control" id="api-name" placeholder="مثال: FaselHD Main API / MyCima New API" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label for="api-url" class="form-label fw-semibold">رابط الـ API الأساسي (Base URL)</label>
-                                    <input type="url" class="form-control" id="api-url" placeholder="https://example.com/api/v1" required>
+                                    <label for="api-url" class="form-label fw-semibold">رابط الاستخراج / السيرفر (URL)</label>
+                                    <input type="url" class="form-control" id="api-url" placeholder="https://example.com/api/extract" required>
                                 </div>
                                 <div class="mb-3">
                                     <label for="api-type" class="form-label fw-semibold">نوع المحتوى</label>
@@ -788,7 +812,48 @@
         if (tab === 'iptv') loadIPTVChannels();
         if (tab === 'ads') loadAdsConfig();
         if (tab === 'predictions') loadPredictions();
-        if (tab === 'movie-apis') loadMovieApis();
+        if (tab === 'movie-apis') {
+            loadAppSettings();
+            loadMovieApis();
+        }
+    }
+
+    async function loadAppSettings() {
+        if (!db) return;
+        try {
+            const doc = await db.collection('app_config').doc('api_settings').get();
+            if (doc.exists) {
+                const data = doc.data();
+                if (data.base_url) document.getElementById('setting-base-url').value = data.base_url;
+                if (data.api_key) document.getElementById('setting-api-key').value = data.api_key;
+                if (data.bearer_token) document.getElementById('setting-bearer-token').value = data.bearer_token;
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function saveAppSettings(e) {
+        e.preventDefault();
+        if (!db) {
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
+            return;
+        }
+        const baseUrl = document.getElementById('setting-base-url').value;
+        const apiKey = document.getElementById('setting-api-key').value;
+        const bearerToken = document.getElementById('setting-bearer-token').value;
+        try {
+            await db.collection('app_config').doc('api_settings').set({
+                base_url: baseUrl,
+                api_key: apiKey,
+                bearer_token: bearerToken,
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            showAlert('تم حفظ وتحديث إعدادات الـ API الأساسي بنجاح!', 'success');
+        } catch (err) {
+            console.error(err);
+            showAlert('فشل الحفظ: ' + err.message, 'danger');
+        }
     }
 
     async function loadMovieApis() {
