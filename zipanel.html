@@ -33,67 +33,67 @@
             <ul class="nav nav-pills flex-column mb-auto">
                 <li class="nav-item">
                     <a href="#" class="nav-link active" id="tab-notif-btn" onclick="switchTab('notif')">
-                        <i class="fa-solid fa-paper-plane me-2"></i> إرسال الإشعارات (FCM)
+                        <i class="fa-solid fa-paper-plane me-2"></i> <span id="nav-lbl-notif">إرسال الإشعارات (FCM)</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-control-btn" onclick="switchTab('control')">
-                        <i class="fa-solid fa-sliders me-2"></i> التحكم بالتطبيق والوضع
+                        <i class="fa-solid fa-sliders me-2"></i> <span id="nav-lbl-control">التحكم بالتطبيق والوضع</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-live-matches-btn" onclick="switchTab('live-matches')">
-                        <i class="fa-solid fa-play text-warning me-2"></i> روابط المباريات المباشرة
+                        <i class="fa-solid fa-play text-warning me-2"></i> <span id="nav-lbl-live-matches">روابط المباريات المباشرة</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-iptv-btn" onclick="switchTab('iptv')">
-                        <i class="fa-solid fa-tv text-info me-2"></i> دليل القنوات المباشرة (IPTV)
+                        <i class="fa-solid fa-tv text-info me-2"></i> <span id="nav-lbl-iptv">دليل القنوات المباشرة (IPTV)</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-ads-btn" onclick="switchTab('ads')">
-                        <i class="fa-solid fa-rectangle-ad text-danger me-2"></i> إدارة الإعلانات والبانرات
+                        <i class="fa-solid fa-rectangle-ad text-danger me-2"></i> <span id="nav-lbl-ads">إدارة الإعلانات والبانرات</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-predictions-btn" onclick="switchTab('predictions')">
-                        <i class="fa-solid fa-trophy text-warning me-2"></i> توقعات المباريات
+                        <i class="fa-solid fa-trophy text-warning me-2"></i> <span id="nav-lbl-predictions">توقعات المباريات</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-users-btn" onclick="switchTab('users')">
-                        <i class="fa-solid fa-users me-2"></i> إدارة المستخدمين والحظر
+                        <i class="fa-solid fa-users me-2"></i> <span id="nav-lbl-users">إدارة المستخدمين والحظر</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-reports-btn" onclick="switchTab('reports')">
-                        <i class="fa-solid fa-flag me-2"></i> البلاغات والشكاوى
+                        <i class="fa-solid fa-flag me-2"></i> <span id="nav-lbl-reports">البلاغات والشكاوى</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-analytics-btn" onclick="switchTab('analytics')">
-                        <i class="fa-solid fa-chart-line me-2"></i> إحصائيات الاستخدام الحية
+                        <i class="fa-solid fa-chart-line me-2"></i> <span id="nav-lbl-analytics">إحصائيات الاستخدام الحية</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-servers-btn" onclick="switchTab('servers')">
-                        <i class="fa-solid fa-server me-2"></i> إدارة السيرفرات والروابط
+                        <i class="fa-solid fa-server me-2"></i> <span id="nav-lbl-servers">إدارة السيرفرات والروابط</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-movie-apis-btn" onclick="switchTab('movie-apis')">
-                        <i class="fa-solid fa-film text-danger me-2"></i> إدارة روابط الأفلام (APIs)
+                        <i class="fa-solid fa-film text-danger me-2"></i> <span id="nav-lbl-movie-apis">إدارة روابط الأفلام (APIs)</span>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a href="#" class="nav-link" id="tab-schedule-btn" onclick="switchTab('schedule')">
-                        <i class="fa-solid fa-clock me-2"></i> جدولة الإشعارات
+                        <i class="fa-solid fa-clock me-2"></i> <span id="nav-lbl-schedule">جدولة الإشعارات</span>
                     </a>
                 </li>
                 <li class="nav-item mt-3">
                     <a href="#" class="nav-link" id="tab-config-btn" onclick="switchTab('config')">
-                        <i class="fa-solid fa-gear me-2"></i> إعدادات Firebase
+                        <i class="fa-solid fa-gear me-2"></i> <span id="nav-lbl-config">إعدادات Firebase</span>
                     </a>
                 </li>
             </ul>
@@ -1081,6 +1081,23 @@
         const root = document.documentElement;
         root.setAttribute('lang', lang);
         root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+
+        if (adminLang[lang]) {
+            const l = adminLang[lang];
+            document.getElementById('nav-lbl-notif').innerText = l.notif;
+            document.getElementById('nav-lbl-control').innerText = l.control;
+            document.getElementById('nav-lbl-live-matches').innerText = l.liveMatches;
+            document.getElementById('nav-lbl-iptv').innerText = l.iptv;
+            document.getElementById('nav-lbl-ads').innerText = l.ads;
+            document.getElementById('nav-lbl-predictions').innerText = l.predictions;
+            document.getElementById('nav-lbl-users').innerText = l.users;
+            document.getElementById('nav-lbl-reports').innerText = l.reports;
+            document.getElementById('nav-lbl-analytics').innerText = l.analytics;
+            document.getElementById('nav-lbl-servers').innerText = l.servers;
+            document.getElementById('nav-lbl-movie-apis').innerText = l.movieApis;
+            document.getElementById('nav-lbl-schedule').innerText = l.schedule;
+            document.getElementById('nav-lbl-config').innerText = l.config;
+        }
     }
 
     function applyNotifTemplate(type) {
