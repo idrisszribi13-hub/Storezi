@@ -1758,12 +1758,22 @@
             snapshot.forEach(doc => {
                 const data = doc.data();
                 const dateStr = data.created_at ? new Date(data.created_at.seconds * 1000).toLocaleString('ar-EG') : 'غير محدد';
+                let predText = data.prediction || '';
+                if (predText === 'home') predText = (data.home_name || 'الفريق أ') + ' (فوز)';
+                else if (predText === 'away') predText = (data.away_name || 'الفريق ب') + ' (فوز)';
+                else if (predText === 'draw') predText = 'تعادل (X)';
+                else if (data.home_pred !== undefined && data.away_pred !== undefined) {
+                    predText = `${data.home_pred} - ${data.away_pred}`;
+                } else {
+                    predText = 'توقع مسجل';
+                }
+
                 html += `
                     <tr>
                         <td>${index++}</td>
                         <td class="fw-bold text-primary">${data.user_email || data.user_id || 'مستخدم'}</td>
                         <td class="fw-bold">${data.home_name || 'الفريق 1'} × ${data.away_name || 'الفريق 2'}</td>
-                        <td><span class="badge bg-warning text-dark fs-6">🏆 ${data.home_pred} - ${data.away_pred}</span></td>
+                        <td><span class="badge bg-warning text-dark fs-6">🏆 ${predText}</span></td>
                         <td class="small text-muted">${dateStr}</td>
                     </tr>
                 `;
