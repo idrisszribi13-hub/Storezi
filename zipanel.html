@@ -105,6 +105,17 @@
         <!-- المحتوى الرئيسي Main Content -->
         <main class="col-md-9 col-lg-10 p-4">
 
+            <!-- شريط اللغة العلوي -->
+            <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded-4 shadow-sm">
+                <h5 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-gauge-high text-danger me-2"></i> لوحة تحكم Zi Stream Pro</h5>
+                <div class="d-flex align-items-center gap-3">
+                    <select id="lang-select" class="form-select form-select-sm w-auto fw-bold" onchange="changeLanguage(this.value)">
+                        <option value="ar">🇸🇦 العربية (Arabic)</option>
+                        <option value="en">🇺🇸 English (الإنجليزية)</option>
+                    </select>
+                </div>
+            </div>
+
             <div id="alert-box"></div>
 
             <!-- 1. شاشة إرسال الإشعارات -->
@@ -118,6 +129,14 @@
                     <div class="col-lg-7">
                         <div class="card card-custom p-4 mb-4">
                             <h5 class="fw-bold mb-3"><i class="fa-solid fa-pen-to-square me-2"></i> بيانات الإشعار</h5>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold text-muted small">قوالب إشعارات جاهزة:</label>
+                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold" onclick="applyNotifTemplate('goal')">⚽ هدف / مباراة حاسمة</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="applyNotifTemplate('update')">🚀 تحديث جديد للتطبيق</button>
+                                    <button type="button" class="btn btn-sm btn-outline-warning fw-bold" onclick="applyNotifTemplate('maint')">🛠️ إشعار صيانة دورية</button>
+                                </div>
+                            </div>
                             <form id="fcm-form" onsubmit="sendNotification(event)">
                                 <div class="mb-3">
                                     <label for="notif-target" class="form-label fw-semibold">المستهدفين</label>
@@ -204,6 +223,61 @@
                             </div>
                             <button class="btn btn-primary fw-bold w-100" onclick="saveUpdateSettings()">
                                 <i class="fa-solid fa-floppy-disk me-2"></i> حفظ إعدادات التحديث
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-12 mb-4">
+                        <div class="card card-custom p-4">
+                            <h5 class="fw-bold mb-3 text-danger"><i class="fa-solid fa-layer-group me-2"></i> الصيانة وإخفاء الأقسام (Tab-Level Maintenance & Visibility)</h5>
+                            <p class="text-muted small">يمكنك تحويل أي تبويب في التطبيق إلى "قيد الصيانة" مع رسالة مخصصة، أو "إخفائه تماماً" من شريط التنقل وإعادته بنقرة زر.</p>
+                            <div class="table-responsive">
+                                <table class="table table-bordered align-middle">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>القسم / التبويب</th>
+                                            <th>الحالة (Status)</th>
+                                            <th>رسالة الصيانة المخصصة</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="fw-bold">⚽ المباريات (Matches)</td>
+                                            <td>
+                                                <select class="form-select" id="tab-status-matches">
+                                                    <option value="active">🟢 مفعل (عادي)</option>
+                                                    <option value="maintenance">🟡 قيد الصيانة</option>
+                                                    <option value="hidden">🔴 مخفي تماماً</option>
+                                                </select>
+                                            </td>
+                                            <td><input type="text" class="form-control" id="tab-msg-matches" placeholder="رسالة الصيانة..."></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">🎬 الأفلام والمسلسلات (Home)</td>
+                                            <td>
+                                                <select class="form-select" id="tab-status-home">
+                                                    <option value="active">🟢 مفعل (عادي)</option>
+                                                    <option value="maintenance">🟡 قيد الصيانة</option>
+                                                    <option value="hidden">🔴 مخفي تماماً</option>
+                                                </select>
+                                            </td>
+                                            <td><input type="text" class="form-control" id="tab-msg-home" placeholder="رسالة الصيانة..."></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">📺 البث المباشر (Live TV)</td>
+                                            <td>
+                                                <select class="form-select" id="tab-status-livetv">
+                                                    <option value="active">🟢 مفعل (عادي)</option>
+                                                    <option value="maintenance">🟡 قيد الصيانة</option>
+                                                    <option value="hidden">🔴 مخفي تماماً</option>
+                                                </select>
+                                            </td>
+                                            <td><input type="text" class="form-control" id="tab-msg-livetv" placeholder="رسالة الصيانة..."></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button class="btn btn-danger-custom fw-bold px-4 mt-3" onclick="saveTabsMaintenanceSettings()">
+                                <i class="fa-solid fa-floppy-disk me-2"></i> حفظ وتحديث حالات الأقسام فوراً
                             </button>
                         </div>
                     </div>
@@ -970,6 +1044,58 @@
         return (str || '').replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
 
+    const adminLang = {
+        ar: {
+            notif: "إرسال الإشعارات (FCM)",
+            control: "التحكم بالتطبيق والوضع",
+            liveMatches: "روابط المباريات المباشرة",
+            iptv: "دليل القنوات المباشرة (IPTV)",
+            ads: "إدارة الإعلانات والبانرات",
+            predictions: "توقعات المباريات",
+            users: "إدارة المستخدمين والحظر",
+            reports: "البلاغات والشكاوى",
+            analytics: "إحصائيات الاستخدام الحية",
+            servers: "إدارة السيرفرات والروابط",
+            movieApis: "إدارة روابط الأفلام (APIs)",
+            schedule: "جدولة الإشعارات",
+            config: "إعدادات Firebase"
+        },
+        en: {
+            notif: "Send Notifications (FCM)",
+            control: "App & Mode Control",
+            liveMatches: "Live Match Links",
+            iptv: "IPTV Channels Guide",
+            ads: "Ads & Banners Management",
+            predictions: "Match Predictions",
+            users: "Users & Ban Management",
+            reports: "Reports & Complaints",
+            analytics: "Live Usage Analytics",
+            servers: "Servers & Links Management",
+            movieApis: "Movie & Series APIs",
+            schedule: "Schedule Notifications",
+            config: "Firebase Settings"
+        }
+    };
+
+    function changeLanguage(lang) {
+        const root = document.documentElement;
+        root.setAttribute('lang', lang);
+        root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    }
+
+    function applyNotifTemplate(type) {
+        if (type === 'goal') {
+            document.getElementById('notif-title').value = '⚽ هدف حاسم في المباراة!';
+            document.getElementById('notif-body').value = 'تابع تفاصيل ولحظات اللقاء الحماسية الآن مباشرة في تطبيق Zi Stream.';
+        } else if (type === 'update') {
+            document.getElementById('notif-title').value = '🚀 تحديث جديد متوفر!';
+            document.getElementById('notif-body').value = 'قم بتحديث التطبيق الآن للاستمتاع بأحدث الميزات وتحسينات الأداء.';
+        } else if (type === 'maint') {
+            document.getElementById('notif-title').value = '🛠️ إشعار صيانة دورية';
+            document.getElementById('notif-body').value = 'التطبيق قيد الصيانة المؤقتة لتطوير السيرفرات وسيعود للعمل بأفضل سرعة قريباً.';
+        }
+    }
+
     async function loadAnalytics() {
         if (!db) return;
         try {
@@ -1448,6 +1574,16 @@
                 document.getElementById('switch-maintenance').checked = data.maintenance_mode === true;
                 if (data.maintenance_message) document.getElementById('maintenance-msg').value = data.maintenance_message;
             }
+            const tabsDoc = await db.collection('app_config').doc('tabs_maintenance').get();
+            if (tabsDoc.exists) {
+                const tData = tabsDoc.data();
+                ['matches', 'home', 'livetv'].forEach(tab => {
+                    if (tData[tab]) {
+                        if (tData[tab].status) document.getElementById('tab-status-' + tab).value = tData[tab].status;
+                        if (tData[tab].message) document.getElementById('tab-msg-' + tab).value = tData[tab].message;
+                    }
+                });
+            }
         } catch (e) { console.error(e); }
     }
 
@@ -1469,6 +1605,34 @@
             showAlert('تم تحديث وضع الصيانة بنجاح وشاشات التطبيق ستتأثر فوراً!', 'success');
         } catch (e) {
             showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
+        }
+    }
+
+    async function saveTabsMaintenanceSettings() {
+        if (!db) {
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
+            return;
+        }
+        try {
+            const tabsData = {
+                matches: {
+                    status: document.getElementById('tab-status-matches').value,
+                    message: document.getElementById('tab-msg-matches').value
+                },
+                home: {
+                    status: document.getElementById('tab-status-home').value,
+                    message: document.getElementById('tab-msg-home').value
+                },
+                livetv: {
+                    status: document.getElementById('tab-status-livetv').value,
+                    message: document.getElementById('tab-msg-livetv').value
+                },
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            await db.collection('app_config').doc('tabs_maintenance').set(tabsData, { merge: true });
+            showAlert('تم حفظ وتحديث حالات الأقسام بنجاح!', 'success');
+        } catch (err) {
+            showAlert('فشل الحفظ: ' + err.message, 'danger');
         }
     }
 
