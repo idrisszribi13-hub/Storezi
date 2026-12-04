@@ -1,303 +1,1017 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes" />
-    <title>Football Center – YSScores</title>
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-    <!-- ملف التنسيقات الخاص بنا -->
-    <link rel="stylesheet" href="css/style.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚽ مباريات 2026-12-04 | Live Tracker</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#131c2e; --card2:#1a2540; --line:#233150;
+    --txt:#e7eefc; --muted:#8fa2c2; --green:#22c55e; --red:#ef4444;
+    --yellow:#f59e0b; --blue:#3b82f6; --accent:#10b981;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit;cursor:pointer;border:none}
+
+  /* ===== Header ===== */
+  header{
+    position:sticky;top:0;z-index:50;
+    background:linear-gradient(180deg,#0f1a2e,#0b1220);
+    border-bottom:1px solid var(--line);
+    padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;
+    align-items:center;justify-content:space-between;
+  }
+  header h1{font-size:18px;display:flex;align-items:center;gap:8px}
+  .header-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    background:var(--card2);color:var(--txt);padding:8px 14px;border-radius:10px;
+    font-size:13px;border:1px solid var(--line);transition:.2s;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{background:var(--line)}
+  .btn-primary{background:var(--accent);color:#06281f;font-weight:700;border-color:transparent}
+  .btn-primary:hover{background:#0ea472}
+  .live-badge{
+    background:#3b0a0a;color:#ff8b8b;border:1px solid #ef444455;
+    padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;
+    display:flex;align-items:center;gap:6px;
+  }
+  .live-badge .dot{
+    width:8px;height:8px;border-radius:50%;background:var(--red);
+    animation:pulse 1.2s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.4)}}
+
+  /* ===== Filters ===== */
+  .filters{
+    padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;
+    align-items:center;border-bottom:1px solid var(--line);
+    background:var(--bg);position:sticky;top:65px;z-index:40;
+  }
+  .filters input{
+    flex:1;min-width:220px;background:var(--card);border:1px solid var(--line);
+    color:var(--txt);padding:10px 14px;border-radius:10px;font-size:14px;
+  }
+  .filters input:focus{outline:none;border-color:var(--accent)}
+  .filter-btns{display:flex;gap:6px;flex-wrap:wrap}
+  .filter-btns button{
+    background:var(--card);color:var(--muted);padding:8px 14px;border-radius:10px;
+    font-size:13px;border:1px solid var(--line);
+  }
+  .filter-btns button.active{background:var(--accent);color:#06281f;font-weight:700}
+
+  /* ===== Layout ===== */
+  main{padding:18px;max-width:1200px;margin:0 auto}
+  .section-title{
+    font-size:15px;color:var(--muted);margin:22px 4px 12px;
+    display:flex;align-items:center;gap:8px;font-weight:700;
+  }
+  .section-title.live{color:#ff8b8b}
+
+  /* ===== League Group ===== */
+  .league{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    margin-bottom:14px;overflow:hidden;
+  }
+  .league-head{
+    display:flex;align-items:center;gap:10px;padding:12px 16px;
+    background:var(--card2);border-bottom:1px solid var(--line);
+  }
+  .league-head img{width:26px;height:26px;object-fit:contain}
+  .league-head .name{font-weight:700;font-size:14px}
+  .league-head .country{color:var(--muted);font-size:12px;margin-right:auto}
+
+  /* ===== Match Card ===== */
+  .match{
+    display:grid;grid-template-columns:1fr auto 1fr auto;gap:10px;
+    align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);
+    transition:background .2s;
+  }
+  .match:last-child{border-bottom:none}
+  .match:hover{background:#172237}
+  .team{display:flex;align-items:center;gap:10px;min-width:0}
+  .team.away{flex-direction:row-reverse}
+  .team img{width:30px;height:30px;object-fit:contain;flex-shrink:0;background:#fff;border-radius:6px;padding:2px}
+  .team .tname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .score-box{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:96px}
+  .score{font-size:20px;font-weight:800;display:flex;gap:6px;align-items:center}
+  .score .sep{color:var(--muted);font-size:14px}
+  .status-pill{
+    font-size:11px;padding:3px 10px;border-radius:20px;font-weight:700;
+    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  }
+  .status-live{background:#3b0a0a;color:#ff8b8b;border:1px solid #ef444455}
+  .status-live .dot{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+  .status-ended{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+  .status-sched{background:#1e3a8a22;color:#93c5fd;border:1px solid #3b82f655}
+  .kickoff{font-size:11px;color:var(--muted)}
+  .tracker-btn{
+    background:linear-gradient(135deg,#ef4444,#f97316);
+    color:#fff;font-weight:700;font-size:12px;padding:9px 12px;border-radius:10px;
+    display:flex;align-items:center;gap:5px;box-shadow:0 3px 10px #ef444433;
+    transition:.2s;white-space:nowrap;
+  }
+  .tracker-btn:hover{transform:translateY(-1px);box-shadow:0 5px 14px #ef444466}
+  .tracker-btn.muted{background:var(--card2);color:var(--muted);box-shadow:none}
+  .tracker-btn.muted:hover{background:var(--line);transform:none}
+  .red-card{display:inline-block;width:7px;height:11px;background:var(--red);border-radius:2px;margin:0 2px}
+
+  /* ===== Modal ===== */
+  .modal{
+    position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;z-index:100;padding:16px;
+  }
+  .modal.show{display:flex;animation:fade .2s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .modal-content{
+    background:var(--bg);border:1px solid var(--line);border-radius:18px;
+    width:100%;max-width:820px;max-height:90vh;display:flex;flex-direction:column;
+    overflow:hidden;box-shadow:0 20px 60px #000a;
+  }
+  .modal-header{
+    padding:14px 18px;background:var(--card2);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .modal-header h3{font-size:15px}
+  .close-x{
+    background:transparent;color:var(--muted);font-size:22px;line-height:1;
+    padding:4px 10px;border-radius:8px;
+  }
+  .close-x:hover{background:var(--line);color:#fff}
+  .modal-tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}
+  .modal-tabs button{
+    flex:1;padding:12px 10px;background:transparent;color:var(--muted);
+    font-size:13px;font-weight:700;border-bottom:2px solid transparent;white-space:nowrap;
+  }
+  .modal-tabs button.active{color:var(--txt);border-bottom-color:var(--accent);background:var(--card2)}
+  .modal-body{padding:18px;overflow-y:auto;flex:1}
+
+  /* ===== Tracker content ===== */
+  .tracker-score{
+    display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;
+    background:linear-gradient(135deg,#0f1a2e,#131c2e);
+    border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;
+  }
+  .tracker-score .t{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .tracker-score .t img{width:56px;height:56px;object-fit:contain;background:#fff;border-radius:12px;padding:4px}
+  .tracker-score .t .nm{font-size:13px;font-weight:700}
+  .tracker-score .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .tracker-score .big-score{font-size:38px;font-weight:900;letter-spacing:2px}
+  .tracker-score .big-score .vs{font-size:18px;color:var(--muted)}
+  .tracker-live-tag{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;
+    background:#3b0a0a;color:#ff8b8b;font-size:12px;font-weight:700;border:1px solid #ef444455;
+  }
+  .tracker-live-tag .dot{width:7px;height:7px;background:var(--red);border-radius:50%;animation:pulse 1.2s infinite}
+  .tracker-status{color:var(--muted);font-size:12px}
+
+  .refresh-row{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}
+  .refresh-row small{color:var(--muted);font-size:12px}
+  .switch{position:relative;display:inline-block;width:42px;height:22px}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:#2a3655;border-radius:22px;transition:.2s;cursor:pointer}
+  .slider:before{content:"";position:absolute;height:16px;width:16px;right:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked + .slider{background:var(--accent)}
+  .switch input:checked + .slider:before{transform:translateX(-20px)}
+
+  .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}
+  .info-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .info-box .lbl{color:var(--muted);font-size:11px;margin-bottom:4px}
+  .info-box .val{font-size:14px;font-weight:700}
+
+  .link-list{display:flex;flex-direction:column;gap:8px}
+  .link-item{
+    display:flex;align-items:center;gap:10px;padding:12px 14px;
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    font-size:13px;word-break:break-all;transition:.2s;
+  }
+  .link-item:hover{border-color:var(--accent);background:var(--card2)}
+  .link-item .icon{font-size:16px;flex-shrink:0}
+  .link-item .url{color:#93c5fd;font-family:monospace;font-size:11px}
+
+  /* Timeline / feed */
+  .feed-empty{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px}
+  .feed-item{
+    display:flex;gap:12px;padding:12px;border-bottom:1px solid var(--line);
+    align-items:flex-start;
+  }
+  .feed-item .min{
+    background:var(--card2);color:var(--accent);font-weight:800;font-size:12px;
+    padding:4px 8px;border-radius:6px;min-width:42px;text-align:center;
+  }
+  .feed-item .txt{font-size:13px;line-height:1.5}
+  .feed-item .txt small{color:var(--muted);display:block;margin-top:3px;font-size:11px}
+
+  .iframe-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;min-height:480px;position:relative}
+  .iframe-wrap iframe{width:100%;height:480px;border:0;display:block}
+  .iframe-note{
+    background:#1e293b;color:#cbd5e1;padding:10px 12px;font-size:12px;border-radius:10px;
+    margin-bottom:12px;border:1px solid #334155;line-height:1.6;
+  }
+
+  /* Endpoints modal list */
+  .endpoint-cat{margin-bottom:16px}
+  .endpoint-cat h4{color:var(--accent);font-size:13px;margin-bottom:8px}
+  .endpoint-cat .link-item{margin-bottom:6px}
+
+  @media(max-width:640px){
+    .match{grid-template-columns:1fr auto;gap:8px;padding:12px}
+    .match .team{grid-column:span 1}
+    .score-box{grid-column:2;grid-row:1 / span 2}
+    .team.away{flex-direction:row;grid-column:1}
+    .tracker-btn{grid-column:1 / -1;justify-content:center;margin-top:6px}
+    .tracker-score .big-score{font-size:30px}
+    .tracker-score .t img{width:44px;height:44px}
+  }
+</style>
 </head>
 <body>
 
-    <!-- ===== CONNECTION STATUS ===== -->
-    <div class="connection-status" id="connectionStatus">
-        <span class="status-icon" id="statusIcon">📡</span>
-        <span class="status-text" id="statusText">Connecting...</span>
-        <button class="retry-btn" id="retryBtn">Retry</button>
+<header>
+  <h1>⚽ مباريات <span id="dayLabel">2026-12-04</span></h1>
+  <div class="header-actions">
+    <div class="live-badge"><span class="dot"></span><span id="liveCount">0</span> مباشر</div>
+    <button class="btn" id="refreshBtn">🔄 تحديث</button>
+    <button class="btn" id="endpointsBtn">🔗 الروابط</button>
+  </div>
+</header>
+
+<div class="filters">
+  <input type="search" id="search" placeholder="🔍 ابحث عن فريق أو دوري أو دولة...">
+  <div class="filter-btns">
+    <button data-filter="all" class="active">الكل</button>
+    <button data-filter="live">🔴 مباشر</button>
+    <button data-filter="scheduled">⏰ مجدول</button>
+    <button data-filter="ended">✅ منتهي</button>
+  </div>
+</div>
+
+<main id="container"></main>
+
+<!-- ================= LIVE TRACKER MODAL ================= -->
+<div class="modal" id="trackerModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="trackerTitle">Live Tracker</h3>
+      <button class="close-x" onclick="closeModal('trackerModal')">✕</button>
     </div>
-
-    <!-- ===== HEADER ===== -->
-    <header class="app-header">
-        <div class="container">
-            <div class="header-content">
-                <div class="logo">
-                    <span>⚽</span>
-                    <span>Football Center</span>
-                    <span class="premium-badge">Premium</span>
-                </div>
-                <div class="header-search">
-                    <span class="search-icon">🔍</span>
-                    <input type="text" id="headerSearchInput" placeholder="Search..." autocomplete="off" />
-                    <div class="search-results-dropdown" id="searchResultsDropdown"></div>
-                </div>
-                <div class="header-actions">
-                    <div class="font-controls">
-                        <button id="fontDecrease" title="Decrease font size">A-</button>
-                        <span class="font-label" id="fontSizeLabel">100%</span>
-                        <button id="fontIncrease" title="Increase font size">A+</button>
-                    </div>
-                    <button class="header-btn theme-toggle-header" id="themeToggleHeader" title="Toggle theme">🌙</button>
-                    <button class="header-btn favorite-btn-header" id="favoriteToggleHeader" title="Favorites">⭐</button>
-                    <div class="lang-selector" id="headerLangSelector">
-                        <img src="https://flagcdn.com/gb.svg" alt="EN" /> EN
-                    </div>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- ===== MAIN CONTENT ===== -->
-    <div class="container" id="mainContent">
-
-        <!-- ===== DATE NAV ===== -->
-        <div class="date-nav">
-            <button class="date-btn" id="prevDateBtn">‹</button>
-            <div class="date-label" id="dateLabel">Today</div>
-            <button class="calendar-btn" id="openCalendarBtn">
-                <img src="https://zi-store.online/icon/calendar.png" alt="calendar" />
-            </button>
-            <button class="date-btn" id="nextDateBtn">›</button>
-        </div>
-
-        <!-- ===== CHAMPIONSHIP SELECTOR ===== -->
-        <div class="champ-select mb-2">
-            <label class="fw-bold mb-1" style="font-size:calc(13px*var(--font-scale));">Select Championship:</label>
-            <div class="dropdown">
-                <button class="btn btn-light dropdown-toggle w-100 d-flex justify-content-between align-items-center" type="button" id="championshipDropdown" data-bs-toggle="dropdown" aria-expanded="false" style="font-size:calc(14px*var(--font-scale));">
-                    <span id="selectedChampText">Select Championship</span>
-                </button>
-                <div class="dropdown-menu w-100" aria-labelledby="championshipDropdown">
-                    <div class="search-box px-3 pt-2 pb-2">
-                        <input type="text" id="champSearch" placeholder="Search..." class="form-control form-control-sm" style="font-size:calc(14px*var(--font-scale));" />
-                    </div>
-                    <div id="champList"></div>
-                </div>
-            </div>
-            <input type="hidden" id="selectedChampId" value="" />
-        </div>
-
-        <!-- ===== FILTER BAR ===== -->
-        <div class="filter-bar" id="filterBar">
-            <button class="filter-btn active" data-filter="all">All</button>
-            <button class="filter-btn" data-filter="favorites">⭐ Favorites</button>
-        </div>
-
-        <!-- ===== PAGES ===== -->
-        <div id="pageLive" class="page-content">
-            <div class="section-header">
-                <div class="live-badge-header">
-                    <span class="live-dot"></span> LIVE
-                </div>
-                <h3>Live Matches</h3>
-            </div>
-            <div id="liveMatchesContainer" class="row g-2"></div>
-        </div>
-
-        <div id="pageMatches" class="page-content" style="display:none;">
-            <h3 style="font-size:calc(1.2rem*var(--font-scale));margin-bottom:12px;">📋 All Matches</h3>
-            <div id="allMatchesContainer" class="row g-2"></div>
-        </div>
-
-        <div id="pageVideos" class="page-content" style="display:none;">
-            <h3 style="font-size:calc(1.2rem*var(--font-scale));margin-bottom:12px;">🎥 Video Highlights</h3>
-            <div id="highlightsContainer" class="highlights-grid"></div>
-        </div>
-
-        <div id="pageTransfers" class="page-content" style="display:none;">
-            <h3 style="font-size:calc(1.2rem*var(--font-scale));margin-bottom:12px;">🔄 Transfers</h3>
-            <div id="transfersContainer">Loading transfers...</div>
-        </div>
-
-        <div id="pageMore" class="page-content" style="display:none;">
-            <h3 style="font-size:calc(1.2rem*var(--font-scale));margin-bottom:12px;">📊 More</h3>
-            <ul class="nav nav-tabs" id="moreTabs" role="tablist" style="margin-bottom:12px;border-bottom:2px solid var(--border-color);gap:4px;flex-wrap:nowrap;overflow-x:auto;">
-                <li class="nav-item"><button class="nav-link active" id="more-standings-tab" data-bs-toggle="tab" data-bs-target="#more-standings" type="button" role="tab" style="font-size:calc(11px*var(--font-scale));padding:6px 14px;">Standings</button></li>
-                <li class="nav-item"><button class="nav-link" id="more-scorers-tab" data-bs-toggle="tab" data-bs-target="#more-scorers" type="button" role="tab" style="font-size:calc(11px*var(--font-scale));padding:6px 14px;">Scorers</button></li>
-                <li class="nav-item"><button class="nav-link" id="more-assists-tab" data-bs-toggle="tab" data-bs-target="#more-assists" type="button" role="tab" style="font-size:calc(11px*var(--font-scale));padding:6px 14px;">Assists</button></li>
-                <li class="nav-item"><button class="nav-link" id="more-news-tab" data-bs-toggle="tab" data-bs-target="#more-news" type="button" role="tab" style="font-size:calc(11px*var(--font-scale));padding:6px 14px;">News</button></li>
-                <li class="nav-item" id="more-bracket-item" style="display:none;"><button class="nav-link" id="more-bracket-tab" data-bs-toggle="tab" data-bs-target="#more-bracket" type="button" role="tab" style="font-size:calc(11px*var(--font-scale));padding:6px 14px;">Bracket</button></li>
-            </ul>
-            <div class="tab-content" style="padding:8px 0;background:transparent;border:none;box-shadow:none;">
-                <div class="tab-pane fade show active" id="more-standings" role="tabpanel"><div id="moreStandingsContent"></div></div>
-                <div class="tab-pane fade" id="more-scorers" role="tabpanel"><div id="moreScorersContent"></div><div id="moreScorersSentinel" class="scroll-sentinel"></div></div>
-                <div class="tab-pane fade" id="more-assists" role="tabpanel"><div id="moreAssistsContent"></div><div id="moreAssistsSentinel" class="scroll-sentinel"></div></div>
-                <div class="tab-pane fade" id="more-news" role="tabpanel"><div id="moreNewsContent"></div><div id="moreNewsSentinel" class="scroll-sentinel"></div></div>
-                <div class="tab-pane fade" id="more-bracket" role="tabpanel"><div id="moreBracketContent"></div></div>
-            </div>
-        </div>
-
-        <!-- ===== LOADING ===== -->
-        <div id="loadingIndicator" class="loader hidden"><div class="spinner-border text-primary" role="status"></div></div>
-        <div id="errorIndicator" class="text-center text-danger py-2 hidden" style="font-size:calc(14px*var(--font-scale));"></div>
+    <div class="modal-tabs" id="trackerTabs">
+      <button data-tab="summary" class="active">📊 الملخص</button>
+      <button data-tab="live">🔴 مباشر</button>
+      <button data-tab="timeline">⏱️ الجدول الزمني</button>
+      <button data-tab="stream">📺 البث</button>
+      <button data-tab="links">🔗 الروابط</button>
     </div>
+    <div class="modal-body" id="trackerBody"></div>
+  </div>
+</div>
 
-    <!-- ===== SCROLL PROGRESS ===== -->
-    <div class="scroll-progress" id="scrollProgress" title="Scroll progress">
-        <svg viewBox="0 0 50 50">
-            <circle class="bg-circle" cx="25" cy="25" r="20"/>
-            <circle class="progress-circle" id="progressCircle" cx="25" cy="25" r="20"
-            stroke-dasharray="125.6" stroke-dashoffset="125.6"/>
-        </svg>
-        <span class="arrow-icon" id="scrollArrow">↓</span>
+<!-- ================= ENDPOINTS MODAL ================= -->
+<div class="modal" id="endpointsModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>🔗 كل نقاط الوصول (API Endpoints)</h3>
+      <button class="close-x" onclick="closeModal('endpointsModal')">✕</button>
     </div>
+    <div class="modal-body" id="endpointsBody"></div>
+  </div>
+</div>
 
-    <!-- ===== MODALS ===== -->
-    <div class="modal fade" id="matchModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="matchModalTitle" style="font-size:calc(1.1rem*var(--font-scale));">Match Details</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                <div class="modal-body" id="matchModalBody"></div>
-            </div>
-        </div>
-    </div>
-    <div class="modal fade" id="teamModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="teamModalTitle" style="font-size:calc(1.1rem*var(--font-scale));">Team Info</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                <div class="modal-body" id="teamModalBody"></div>
-            </div>
-        </div>
-    </div>
-    <div class="modal fade" id="playerModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="playerModalTitle" style="font-size:calc(1.1rem*var(--font-scale));">Player Info</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                <div class="modal-body" id="playerModalBody"></div>
-            </div>
-        </div>
-    </div>
-    <div class="modal fade" id="coachModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="coachModalTitle" style="font-size:calc(1.1rem*var(--font-scale));">Coach Info</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                <div class="modal-body" id="coachModalBody"></div>
-            </div>
-        </div>
-    </div>
-    <div class="modal fade" id="newsModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="newsModalTitle" style="font-size:calc(1.1rem*var(--font-scale));">News Detail</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                <div class="modal-body" id="newsModalBody"></div>
-            </div>
-        </div>
-    </div>
-    <div class="modal fade" id="refereeModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="refereeModalTitle" style="font-size:calc(1.1rem*var(--font-scale));">Referee Info</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                <div class="modal-body" id="refereeModalBody"></div>
-            </div>
-        </div>
-    </div>
+<script>
+/* ============================================================
+   1) DATA — من ملف JSON المرفق
+   ============================================================ */
+const DATA = {
+  day: "2026-12-04",
+  tz: 60,
+  generated_at: "2026-12-04T16:40:14+00:00",
+  groups: [
+    { league_id:61, league:"الدوري السعودي", league_en:"Saudi League", country:"السعودية",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/649.png",
+      matches:[
+        {id:23861, source_id:"4789418", kickoff_at:"2026-12-04T15:15:00Z", status:"live", minute:"63",
+          home:{name:"الأهلي",name_en:"Al Ahli Jeddah",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8946"},
+          away:{name:"الفيصلي",name_en:"Al Faysaly",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8949"},
+          home_score:2, away_score:0, home_reds:0, away_reds:0, has_streams:true, has_watch:true},
+        {id:23858, source_id:"4789415", kickoff_at:"2026-12-04T17:30:00Z", status:"scheduled", minute:null,
+          home:{name:"النصر",name_en:"Al Nassr FC Riyadh",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/7549"},
+          away:{name:"القادسية",name_en:"Qadisiya",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8947"},
+          home_score:null, away_score:null, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:23854, source_id:"4789411", kickoff_at:"2026-12-04T12:40:00Z", status:"ended", minute:null,
+          home:{name:"نيوم",name_en:"NEOM SC",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/55793"},
+          away:{name:"الخلود",name_en:"Al-Kholood",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/55800"},
+          home_score:1, away_score:3, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:23859, source_id:"4789416", kickoff_at:"2026-12-04T12:55:00Z", status:"ended", minute:null,
+          home:{name:"الخليج",name_en:"Al Khaleej Club",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/12138"},
+          away:{name:"الاتحاد",name_en:"Ittihad Jeddah",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8593"},
+          home_score:2, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:241, league:"الكونفدرالية الأفريقية", league_en:"CAF Confederation Cup", country:"أفريقيا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/627.png",
+      matches:[
+        {id:182513, source_id:"4886725", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"40",
+          home:{name:"ديربان سيتي",name_en:"Durban City",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/82528"},
+          away:{name:"عزام يونايتد",name_en:"Azam FC",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/10537"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:68, league:"الدوري العراقي", league_en:"Iraqi League", country:"العراق",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/6822.png",
+      matches:[
+        {id:29722, source_id:"4806889", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"83",
+          home:{name:"الطلبة",name_en:"Al Talaba Baghdad",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8244"},
+          away:{name:"الغراف",name_en:"Al Garaf",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/78841"},
+          home_score:0, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:29726, source_id:"4806893", kickoff_at:"2026-12-04T15:30:00Z", status:"live", minute:"52",
+          home:{name:"الكرمة",name_en:"Al Karma",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/78842"},
+          away:{name:"الجولان",name_en:"Al Julan",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/67505"},
+          home_score:2, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:29725, source_id:"4806892", kickoff_at:"2026-12-04T11:00:00Z", status:"ended", minute:null,
+          home:{name:"الشرطة",name_en:"Al Shorta Baghdad",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8246"},
+          away:{name:"دهوك",name_en:"Duhok",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/11272"},
+          home_score:0, away_score:1, home_reds:1, away_reds:0, has_streams:false, has_watch:false},
+        {id:29724, source_id:"4806891", kickoff_at:"2026-12-04T13:15:00Z", status:"ended", minute:null,
+          home:{name:"أربيل",name_en:"Erbil FC",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8254"},
+          away:{name:"الزوراء",name_en:"Al Zawraa Baghdad",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8248"},
+          home_score:1, away_score:3, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:135, league:"الدوري القطري", league_en:"Doha Bank Stars League", country:"قطر",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/408.png",
+      matches:[
+        {id:185494, source_id:"4894480", kickoff_at:"2026-12-04T15:30:00Z", status:"live", minute:"51",
+          home:{name:"السيلية",name_en:"Al Sailiya",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/6991"},
+          away:{name:"الدحيل",name_en:"Al Duhail",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8329"},
+          home_score:1, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:185493, source_id:"4894481", kickoff_at:"2026-12-04T13:00:00Z", status:"ended", minute:null,
+          home:{name:"الشحانية",name_en:"Shahaniya SC",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/16647"},
+          away:{name:"الغرافة",name_en:"Al Gharafa",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/6993"},
+          home_score:3, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:49, league:"دوري أدنوك للمحترفين", league_en:"UAE Pro League", country:"الإمارات",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/549.png",
+      matches:[
+        {id:135236, source_id:"4866898", kickoff_at:"2026-12-04T15:25:00Z", status:"live", minute:"56",
+          home:{name:"النصر",name_en:"Al Nasr Dubai",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8349"},
+          away:{name:"شباب الأهلي",name_en:"Shabab Al Ahly",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8347"},
+          home_score:0, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:135235, source_id:"4866899", kickoff_at:"2026-12-04T12:45:00Z", status:"ended", minute:null,
+          home:{name:"عجمان",name_en:"Ajman Club",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8652"},
+          away:{name:"يونايتد",name_en:"Dubai United",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/77221"},
+          home_score:1, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:300, league:"الدوري الأردني", league_en:"Pro League", country:"الأردن",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/565.png",
+      matches:[
+        {id:184727, source_id:"4892077", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"40",
+          home:{name:"الفيصلي",name_en:"Al Faisaly",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8276"},
+          away:{name:"الوحدات",name_en:"Al Wehdat",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8275"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:184726, source_id:"4892075", kickoff_at:"2026-12-04T13:00:00Z", status:"ended", minute:null,
+          home:{name:"الرمثا",name_en:"Al Ramtha",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8281"},
+          away:{name:"شباب الأردن",name_en:"Shabab Al Urdon",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8277"},
+          home_score:3, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:418, league:"كأس العالم تحت 17", league_en:"U17 World Cup", country:"دولي",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5582.png",
+      matches:[
+        {id:189265, source_id:"4903985", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"84",
+          home:{name:"صربيا تحت 17",name_en:"Serbia U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5254"},
+          away:{name:"فرنسا تحت 17",name_en:"France U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5256"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189271, source_id:"4904022", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"40",
+          home:{name:"اليابان تحت 17",name_en:"Japan U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5284"},
+          away:{name:"كولومبيا تحت 17",name_en:"Colombia U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5272"},
+          home_score:2, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189268, source_id:"4903986", kickoff_at:"2026-12-04T13:00:00Z", status:"ended", minute:null,
+          home:{name:"مالي تحت 17",name_en:"Mali U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/2325"},
+          away:{name:"فنزويلا تحت 17",name_en:"Venezuela U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5273"},
+          home_score:2, away_score:0, home_reds:1, away_reds:0, has_streams:false, has_watch:false},
+        {id:189267, source_id:"4903973", kickoff_at:"2026-12-04T14:00:00Z", status:"ended", minute:null,
+          home:{name:"اليونان تحت 17",name_en:"Greece U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5221"},
+          away:{name:"السنغال تحت 17",name_en:"Senegal U17",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/2332"},
+          home_score:0, away_score:1, home_reds:1, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:225, league:"الدوري الكويتي", league_en:"Premier Division", country:"الكويت",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5473.png",
+      matches:[
+        {id:156163, source_id:"4884297", kickoff_at:"2026-12-04T16:35:00Z", status:"live", minute:"5",
+          home:{name:"القادسية",name_en:"Qadisiya Kuwait",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/10292"},
+          away:{name:"كاظمة",name_en:"Kazma SC",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/10293"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:156229, source_id:"4884294", kickoff_at:"2026-12-04T14:20:00Z", status:"ended", minute:null,
+          home:{name:"النصر",name_en:"Al Nasr",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/10296"},
+          away:{name:"الصليبيخات",name_en:"Sulaibikhat",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/10295"},
+          home_score:1, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:264, league:"الدوري العماني", league_en:"Professional League", country:"عمان",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5480.png",
+      matches:[
+        {id:186688, source_id:"4898279", kickoff_at:"2026-12-04T15:10:00Z", status:"live", minute:"70",
+          home:{name:"صحار",name_en:"Sohar Club",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/12272"},
+          away:{name:"النهضة",name_en:"Al Nahda",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/12184"},
+          home_score:1, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:186686, source_id:"4898277", kickoff_at:"2026-12-04T12:40:00Z", status:"ended", minute:null,
+          home:{name:"سمائل",name_en:"Samail",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/23496"},
+          away:{name:"صور",name_en:"Sur",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/11578"},
+          home_score:1, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:186687, source_id:"4898278", kickoff_at:"2026-12-04T14:20:00Z", status:"ended", minute:null,
+          home:{name:"النصر العماني",name_en:"Al-Nasr Salalah",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/11577"},
+          away:{name:"نادي عمان",name_en:"Oman Club",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/12182"},
+          home_score:2, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:253, league:"الدوري البحريني", league_en:"Premier League", country:"البحرين",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5479.png",
+      matches:[
+        {id:186117, source_id:"4895690", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"82",
+          home:{name:"الرفاع",name_en:"Riffa Club",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/16935"},
+          away:{name:"الحد",name_en:"Al Hidd",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/16938"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:186118, source_id:"4895692", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"82",
+          home:{name:"الخالدية",name_en:"Al Khalidiyah",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/68794"},
+          away:{name:"المالكية",name_en:"Malkiya",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/12283"},
+          home_score:2, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:111, league:"الدوري التشيكي", league_en:"Chance Liga", country:"التشيك",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/117.png",
+      matches:[
+        {id:30816, source_id:"4743834", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"40",
+          home:{name:"Pardubice",name_en:"Pardubice",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/9709"},
+          away:{name:"سلافيا براغ",name_en:"Slavia Praha",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/1789"},
+          home_score:0, away_score:1, home_reds:0, away_reds:1, has_streams:false, has_watch:false}
+      ]},
+    { league_id:118, league:"الدوري الروسي الممتاز", league_en:"Premier Liga", country:"روسيا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/89.png",
+      matches:[
+        {id:29731, source_id:"4745467", kickoff_at:"2026-12-04T16:30:00Z", status:"live", minute:"8",
+          home:{name:"دينامو ماخاتشكالا",name_en:"Dynamo Makhachkala",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/30967"},
+          away:{name:"كريليا سوفيتوف",name_en:"Krylya Sovetov Samara",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/1087"},
+          home_score:1, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:246, league:"الدوري الأوكراني الممتاز", league_en:"Premier League", country:"أوكرانيا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/129.png",
+      matches:[
+        {id:31099, source_id:"4748639", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"37",
+          home:{name:"شاختار دونيتسك",name_en:"Shakhtar Donetsk",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/1955"},
+          away:{name:"كريفباس",name_en:"Kryvbas",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/1966"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:323, league:"الدوري النيجيري", league_en:"NPFL", country:"نيجيريا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/405.png",
+      matches:[
+        {id:132065, source_id:"4863100", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"52",
+          home:{name:"Kun Khalifat",name_en:"Kun Khalifat",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/89934"},
+          away:{name:"ناساراوا يونايتد",name_en:"Nasarawa United",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/10838"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:527, league:"ودية دولية للسيدات", league_en:"Friendly Women", country:"دولي",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5561.png",
+      matches:[
+        {id:189777, source_id:"4906193", kickoff_at:"2026-12-04T15:30:00Z", status:"live", minute:"51",
+          home:{name:"كوت ديفوار - سيدات",name_en:"Ivory Coast (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/23783"},
+          away:{name:"السنغال - سيدات",name_en:"Senegal (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/70032"},
+          home_score:3, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189778, source_id:"4906194", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"40",
+          home:{name:"الجزائر - سيدات",name_en:"Algeria (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/47191"},
+          away:{name:"نيجيريا - سيدات",name_en:"Nigeria (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8464"},
+          home_score:1, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189779, source_id:"4906195", kickoff_at:"2026-12-04T16:00:00Z", status:"live", minute:"40",
+          home:{name:"تنزانيا - سيدات",name_en:"Tanzania (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/45201"},
+          away:{name:"كينيا - سيدات",name_en:"Kenya (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/45202"},
+          home_score:1, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:188769, source_id:"4902410", kickoff_at:"2026-12-04T20:00:00Z", status:"scheduled", minute:null,
+          home:{name:"إسبانيا - سيدات",name_en:"Spain (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/12908"},
+          away:{name:"فنزويلا - سيدات",name_en:"Venezuela (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/47859"},
+          home_score:null, away_score:null, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:185232, source_id:"4893927", kickoff_at:"2026-12-04T21:15:00Z", status:"scheduled", minute:null,
+          home:{name:"ألمانيا - سيدات",name_en:"Germany (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8463"},
+          away:{name:"بيرو - سيدات",name_en:"Peru (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/51807"},
+          home_score:null, away_score:null, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:188770, source_id:"4902411", kickoff_at:"2026-12-04T22:00:00Z", status:"scheduled", minute:null,
+          home:{name:"الأرجنتين - سيدات",name_en:"Argentina (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/51805"},
+          away:{name:"أوروغواي - سيدات",name_en:"Uruguay (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/51803"},
+          home_score:null, away_score:null, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189649, source_id:"4905646", kickoff_at:"2026-12-04T04:00:00Z", status:"ended", minute:null,
+          home:{name:"نيوزيلندا - سيدات",name_en:"New Zealand (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8474"},
+          away:{name:"الفلبين - سيدات",name_en:"Philippines (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/71253"},
+          home_score:3, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189687, source_id:"4905658", kickoff_at:"2026-12-04T07:00:00Z", status:"ended", minute:null,
+          home:{name:"ألبانيا - سيدات",name_en:"Albania (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/28333"},
+          away:{name:"تايلاند - سيدات",name_en:"Thailand (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/23784"},
+          home_score:1, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189704, source_id:"4905760", kickoff_at:"2026-12-04T10:30:00Z", status:"ended", minute:null,
+          home:{name:"Myanmar (W)",name_en:"Myanmar (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/46820"},
+          away:{name:"Hong Kong (W)",name_en:"Hong Kong (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/47777"},
+          home_score:3, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189705, source_id:"4905761", kickoff_at:"2026-12-04T11:00:00Z", status:"ended", minute:null,
+          home:{name:"تركيا - سيدات",name_en:"Turkiye (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/28315"},
+          away:{name:"الكاميرون - سيدات",name_en:"Cameroon (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/9420"},
+          home_score:0, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:189706, source_id:"4905773", kickoff_at:"2026-12-04T11:35:00Z", status:"ended", minute:null,
+          home:{name:"الصين - سيدات",name_en:"China (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/23782"},
+          away:{name:"مالاوي - سيدات",name_en:"Malawi (W)",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/87011"},
+          home_score:4, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:6, league:"الدوري الأذربيجاني", league_en:"Premier League", country:"أذربيجان",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5618.png",
+      matches:[
+        {id:29774, source_id:"4800937", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"81",
+          home:{name:"زيرا",name_en:"Zira FK",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/22351"},
+          away:{name:"صباح",name_en:"Sabah",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/50201"},
+          home_score:0, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:7, league:"الدوري الأرميني", league_en:"Premier League", country:"أرمينيا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5640.png",
+      matches:[
+        {id:29752, source_id:"4759546", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"80",
+          home:{name:"BKMA يريفان",name_en:"BKMA Yerevan",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/66465"},
+          away:{name:"غاندزاسار كابان",name_en:"Gandzasar Kapan",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/9319"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:29750, source_id:"4759544", kickoff_at:"2026-12-04T10:30:00Z", status:"ended", minute:null,
+          home:{name:"Syunik",name_en:"Syunik",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/71994"},
+          away:{name:"Sardarapat FC",name_en:"Sardarapat FC",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/91029"},
+          home_score:1, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:528, league:"كأس بيلاروسيا", league_en:"Belarusian Cup", country:"روسيا البيضاء",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/638.png",
+      matches:[
+        {id:54578, source_id:"4779479", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"80",
+          home:{name:"دينامو مينسك",name_en:"Dinamo Minsk",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/5426"},
+          away:{name:"إف سي إم إل فيتيبسك",name_en:"FC ML Vitebsk",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/71244"},
+          home_score:1, away_score:3, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:191, league:"الدوري الروماني الدرجة الثانية", league_en:"Liga 2", country:"رومانيا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5513.png",
+      matches:[
+        {id:30712, source_id:"4784593", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"79",
+          home:{name:"Gloria Popești-Leordeni",name_en:"Gloria Popești-Leordeni",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/21119"},
+          away:{name:"كونكورديا كياجنا",name_en:"Concordia Chiajna",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/8526"},
+          home_score:3, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:392, league:"دوري ساحل العاج", league_en:"Ligue 1", country:"كوت ديفوار",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/7302.png",
+      matches:[
+        {id:189515, source_id:"4905267", kickoff_at:"2026-12-04T15:30:00Z", status:"live", minute:"52",
+          home:{name:"Agboville",name_en:"Agboville",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/90311"},
+          away:{name:"Tchologo",name_en:"Tchologo",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/90312"},
+          home_score:0, away_score:1, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:139, league:"الدوري الكرواتي الدرجة الثانية", league_en:"Division 2", country:"كرواتيا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/5515.png",
+      matches:[
+        {id:31157, source_id:"4786465", kickoff_at:"2026-12-04T12:30:00Z", status:"live", minute:"45",
+          home:{name:"كوستوسيا",name_en:"Kustosija",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/14451"},
+          away:{name:"رادنيك سيسفيت",name_en:"Sesvete",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/2257"},
+          home_score:0, away_score:0, home_reds:0, away_reds:0, has_streams:false, has_watch:false},
+        {id:31161, source_id:"4786469", kickoff_at:"2026-12-04T12:00:00Z", status:"ended", minute:null,
+          home:{name:"NK Hrvace",name_en:"NK Hrvace",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/89531"},
+          away:{name:"تسيباليا",name_en:"HNK Cibalia",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/2251"},
+          home_score:1, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]},
+    { league_id:34, league:"بريمافيرا (شباب إيطاليا)", league_en:"Primavera 1", country:"إيطاليا",
+      logo:"https://imagecache.365scores.com/image/upload/f_webp,w_48,h_48,c_limit,q_auto:eco,dpr_2,d_Competitors:default1.png/v5/Competitions/light/7635.png",
+      matches:[
+        {id:30724, source_id:"4749096", kickoff_at:"2026-12-04T15:00:00Z", status:"live", minute:"84",
+          home:{name:"روما تحت 19",name_en:"Roma U19",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/27487"},
+          away:{name:"بولونيا تحت 19",name_en:"Bologna U19",logo:"https://imagecache.365scores.com/image/upload/w_64,h_64,c_limit,f_webp,q_auto:eco,dpr_2,d_Competitors:default1.png/v1/Competitors/13349"},
+          home_score:3, away_score:2, home_reds:0, away_reds:0, has_streams:false, has_watch:false}
+      ]}
+  ]
+};
 
-    <!-- ===== CALENDAR MODAL ===== -->
-    <div class="modal fade" id="calendarModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header"><h5 style="font-size:calc(1.1rem*var(--font-scale));">Choose Date</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                <div class="modal-body">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <button class="date-btn" onclick="changeCalMonth(-1)">‹</button>
-                        <strong id="calMonthTitle" style="font-size:calc(16px*var(--font-scale));"></strong>
-                        <button class="date-btn" onclick="changeCalMonth(1)">›</button>
-                    </div>
-                    <div class="cal-grid" id="calGrid"></div>
-                    <button class="btn btn-success w-100 mt-3" onclick="applyCalendarFilter()" style="font-size:calc(14px*var(--font-scale));">Filter</button>
-                </div>
-            </div>
-        </div>
-    </div>
+/* ============================================================
+   2) ENDPOINTS
+   ============================================================ */
+const ENDPOINTS = {
+  "قائمة المباريات (List)": [
+    { label:"مباشر فقط (live)", url:"https://api.auralocals.com/app/matches?day=2026-12-04&tz=60&live=1" },
+    { label:"نسخة مختصرة (lite) + فتح دوري", url:"https://api.auralocals.com/app/matches?day=2026-12-04&tz=60&lite=1&open=17" },
+    { label:"كل مباريات اليوم", url:"https://api.auralocals.com/app/matches?day=2026-12-04&tz=60" },
+    { label:"ترتيب دوري (standings)", url:"https://api.auralocals.com/app/standings?league=649&lang=en" }
+  ],
+  "تفاصيل مباراة (Match)": [
+    { label:"مباراة 23861 (الأهلي × الفيصلي)", url:"https://api.auralocals.com/app/match/23861?lang=en" }
+  ],
+  "Sportradar Widget": [
+    { label:"Widget Loader (iframe/JS)", url:"https://widgets.sir.sportradar.com/f0c087409e8b510632407044a316885a/widgetloader" },
+    { label:"الترخيص (Licensing)", url:"https://widgets.sir.sportradar.com/f0c087409e8b510632407044a316885a/licensing" }
+  ],
+  "Sportradar Feeds (Live)": [
+    { label:"Match Info (بيانات المباراة)", url:"https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_info/76638872" },
+    { label:"Match Timeline Delta (الأحداث المباشرة)", url:"https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_timelinedelta/76638872" }
+  ]
+};
 
-    <!-- ===== VIDEO PLAYER MODAL ===== -->
-    <div class="modal fade video-player-modal" id="streamPlayerModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div class="d-flex align-items-center gap-3 flex-wrap">
-                        <img id="streamCompLogo" src="" style="display:none;" class="stream-logo" />
-                        <span id="streamCompName" class="text-white fw-bold" style="font-size:calc(14px*var(--font-scale));"></span>
-                        <div class="stream-teams text-white-50" style="font-size:calc(12px*var(--font-scale));">
-                            <img id="streamHomeLogo" src="" style="display:none;" />
-                            <span id="streamMatchInfo" class="fs-6 fw-bold text-white"></span>
-                            <img id="streamAwayLogo" src="" style="display:none;" />
-                        </div>
-                    </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body"><video id="streamVideo" controls autoplay playsinline></video></div>
-            </div>
-        </div>
-    </div>
+/* ============================================================
+   3) UTILS
+   ============================================================ */
+const CORS_PROXY = "https://api.allorigins.win/raw?url=";
+const TZ_OFFSET = DATA.tz * 60 * 1000; // 60 min → UTC+1 (حسب app)
 
-    <!-- ===== HIGHLIGHT PLAYER MODAL ===== -->
-    <div class="modal fade" id="highlightPlayerModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content" style="background:#0a0a10;">
-                <div class="modal-header border-0">
-                    <h5 class="modal-title text-white" id="highlightPlayerTitle" style="font-size:calc(1.1rem*var(--font-scale));">Highlights</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-0" style="height:60vh;">
-                    <iframe id="highlightIframe" width="100%" height="100%" src="" frameborder="0" allowfullscreen></iframe>
-                </div>
-            </div>
-        </div>
-    </div>
+function fmtKickoff(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  const local = new Date(d.getTime() + TZ_OFFSET);
+  const hh = String(local.getUTCHours()).padStart(2,"0");
+  const mm = String(local.getUTCMinutes()).padStart(2,"0");
+  return `${hh}:${mm}`;
+}
 
-    <!-- ===== LANG FLOAT ===== -->
-    <div class="lang-float">
-        <div class="lang-menu" id="langMenu">
-            <div class="menu-title">Language</div>
-            <button class="lang-option" data-lang="ar"><img src="https://flagcdn.com/sa.svg" /> العربية</button>
-            <button class="lang-option" data-lang="en"><img src="https://flagcdn.com/gb.svg" /> English</button>
-            <button class="lang-option" data-lang="fr"><img src="https://flagcdn.com/fr.svg" /> Français</button>
-            <button class="lang-option" data-lang="es"><img src="https://flagcdn.com/es.svg" /> Español</button>
-            <button class="lang-option" data-lang="it"><img src="https://flagcdn.com/it.svg" /> Italiano</button>
-            <button class="lang-option" data-lang="pt"><img src="https://flagcdn.com/pt.svg" /> Português</button>
-            <button class="lang-option" data-lang="br"><img src="https://flagcdn.com/br.svg" /> Brasileiro</button>
-            <div class="theme-toggle-item" id="themeToggleItem">
-                <span>🌓 Dark Mode</span>
-                <div class="toggle-switch" id="themeSwitch">
-                    <div class="toggle-dot"></div>
-                </div>
-            </div>
-        </div>
-    </div>
+function statusLabel(m){
+  if(m.status==="live") return {cls:"status-live", html:`<span class="dot"></span> مباشر ${m.minute ? m.minute+"'" : ""}`};
+  if(m.status==="ended") return {cls:"status-ended", html:"منتهي"};
+  return {cls:"status-sched", html:`⏰ ${fmtKickoff(m.kickoff_at)}`};
+}
 
-    <!-- ===== BOTTOM NAV ===== -->
-    <div class="bottom-nav" id="bottomNav">
-        <button class="nav-item active" data-page="live">
-            <img src="https://zi-store.online/icon/live.png" alt="Live" />
-            <span>Live</span>
-        </button>
-        <button class="nav-item" data-page="matches">
-            <img src="https://zi-store.online/icon/soccer-field.png" alt="Matches" />
-            <span>Matches</span>
-        </button>
-        <button class="nav-item" data-page="videos">
-            <img src="https://zi-store.online/icon/clapperboard.png" alt="Videos" />
-            <span>Videos</span>
-        </button>
-        <button class="nav-item" data-page="transfers">
-            <img src="https://zi-store.online/icon/transfer.png" alt="Transfers" />
-            <span>Transfers</span>
-        </button>
-        <button class="nav-item" data-page="more">
-            <img src="https://zi-store.online/icon/settings.png" alt="More" />
-            <span>More</span>
-        </button>
-    </div>
+function esc(s){ return (s||"").replace(/[&<>"]/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c]); }
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- hls.js -->
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
-    <!-- ملف السكربت الخاص بنا -->
-<script type="module" src="js/main.js"></script>
+function redsHtml(n){ return n ? `<span class="red-card"></span>`.repeat(n) : ""; }
+
+/* ============================================================
+   4) RENDER
+   ============================================================ */
+let state = { filter:"all", search:"" };
+
+function getAllMatches(){
+  const out = [];
+  DATA.groups.forEach(g => g.matches.forEach(m => out.push({ ...m, _league:g })));
+  return out;
+}
+
+function matchCardHtml(m, g){
+  const s = statusLabel(m);
+  const live = m.status === "live";
+  const scoreHtml = (m.home_score===null||m.away_score===null)
+    ? `<span style="color:var(--muted);font-size:14px">VS</span>`
+    : `<span>${m.home_score}</span><span class="sep">-</span><span>${m.away_score}</span>`;
+
+  return `
+  <div class="match" data-status="${m.status}">
+    <div class="team home">
+      <img src="${esc(m.home.logo)}" alt="" loading="lazy" onerror="this.style.opacity=.25">
+      <div>
+        <div class="tname">${esc(m.home.name)}</div>
+        <div style="font-size:10px;color:var(--muted)">${redsHtml(m.home_reds)}</div>
+      </div>
+    </div>
+    <div class="score-box">
+      <div class="score">${scoreHtml}</div>
+      <span class="status-pill ${s.cls}">${s.html}</span>
+    </div>
+    <div class="team away">
+      <img src="${esc(m.away.logo)}" alt="" loading="lazy" onerror="this.style.opacity=.25">
+      <div>
+        <div class="tname">${esc(m.away.name)}</div>
+        <div style="font-size:10px;color:var(--muted)">${redsHtml(m.away_reds)}</div>
+      </div>
+    </div>
+    <button class="tracker-btn ${live?'':'muted'}" data-match='${JSON.stringify({...m,_leagueId:g.league_id,_leagueName:g.league}).replace(/'/g,"&#39;")}'>
+      ${live ? "🔴 Live Tracker" : "📊 Tracker"}
+    </button>
+  </div>`;
+}
+
+function matchesPassFilter(m){
+  const f = state.filter;
+  if(f!=="all" && m.status!==f) return false;
+  if(state.search){
+    const q = state.search.toLowerCase();
+    const hay = `${m.home.name} ${m.away.name} ${m.home.name_en} ${m.away.name_en} ${m._league.league} ${m._league.country}`.toLowerCase();
+    if(!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function render(){
+  const container = document.getElementById("container");
+  const all = getAllMatches();
+  const liveMatches = all.filter(m=>m.status==="live");
+
+  // live count
+  document.getElementById("liveCount").textContent = liveMatches.length;
+
+  let html = "";
+
+  // ==== Live section ====
+  if(liveMatches.length && state.filter!=="ended" && state.filter!=="scheduled"){
+    html += `<div class="section-title live"><span class="dot" style="width:10px;height:10px;background:var(--red);border-radius:50%;display:inline-block;animation:pulse 1.2s infinite"></span> مباشر الآن (${liveMatches.length})</div>`;
+    html += `<div class="league"><div class="league-head"><span class="name">🔴 Live Tracker</span></div>`;
+    liveMatches.forEach(m=>{ html += matchCardHtml(m, m._league); });
+    html += `</div>`;
+  }
+
+  // ==== All leagues ====
+  DATA.groups.forEach(g=>{
+    const filtered = g.matches.filter(m => matchesPassFilter({...m, _league:g}));
+    if(!filtered.length) return;
+    // sort: live → scheduled → ended
+    const order = { live:0, scheduled:1, ended:2 };
+    filtered.sort((a,b)=> order[a.status]-order[b.status]);
+    html += `<div class="league">
+      <div class="league-head">
+        <img src="${esc(g.logo)}" alt="" onerror="this.style.opacity=.25">
+        <span class="name">${esc(g.league)}</span>
+        <span class="country">${esc(g.country)}</span>
+      </div>
+      ${filtered.map(m=>matchCardHtml(m,g)).join("")}
+    </div>`;
+  });
+
+  if(!html) html = `<div class="feed-empty">لا توجد مباريات مطابقة</div>`;
+  container.innerHTML = html;
+
+  // bind tracker buttons
+  container.querySelectorAll(".tracker-btn").forEach(btn=>{
+    btn.onclick = ()=>{
+      try{
+        const m = JSON.parse(btn.dataset.match);
+        openTracker(m);
+      }catch(e){ console.error(e); }
+    };
+  });
+}
+
+/* ============================================================
+   5) LIVE TRACKER MODAL
+   ============================================================ */
+let trackerState = { match:null, tab:"summary", autoRefresh:false, timer:null, apiData:null, apiError:null };
+
+function openTracker(m){
+  trackerState.match = m;
+  trackerState.tab = "summary";
+  trackerState.apiData = null;
+  trackerState.apiError = null;
+  document.getElementById("trackerTitle").textContent =
+    `${m.home.name} × ${m.away.name}`;
+  document.getElementById("trackerModal").classList.add("show");
+  document.querySelectorAll("#trackerTabs button").forEach(b=>b.classList.toggle("active", b.dataset.tab==="summary"));
+  renderTrackerBody();
+  // auto-load live data
+  fetchLiveMatch(m);
+}
+
+async function fetchLiveMatch(m){
+  trackerState.apiError = null;
+  try{
+    const url = `https://api.auralocals.com/app/match/${m.id}?lang=en`;
+    const res = await fetch(CORS_PROXY + encodeURIComponent(url));
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    trackerState.apiData = await res.json();
+  }catch(e){
+    trackerState.apiError = e.message || "فشل التحميل (CORS أو الشبكة)";
+  }
+  if(trackerState.tab==="live" || trackerState.tab==="summary" || trackerState.tab==="timeline"){
+    renderTrackerBody();
+  }
+}
+
+function renderTrackerBody(){
+  const m = trackerState.match;
+  const body = document.getElementById("trackerBody");
+  if(!m){ body.innerHTML=""; return; }
+
+  if(trackerState.tab==="summary") body.innerHTML = trackerSummaryHtml(m);
+  else if(trackerState.tab==="live") body.innerHTML = trackerLiveHtml(m);
+  else if(trackerState.tab==="timeline") body.innerHTML = trackerTimelineHtml(m);
+  else if(trackerState.tab==="stream") body.innerHTML = trackerStreamHtml(m);
+  else body.innerHTML = trackerLinksHtml(m);
+
+  // bind auto-refresh toggle
+  const sw = document.getElementById("autoRefreshSwitch");
+  if(sw){
+    sw.checked = trackerState.autoRefresh;
+    sw.onchange = ()=>{
+      trackerState.autoRefresh = sw.checked;
+      if(sw.checked) startAutoRefresh(m);
+      else stopAutoRefresh();
+    };
+  }
+}
+
+function startAutoRefresh(m){
+  stopAutoRefresh();
+  trackerState.timer = setInterval(()=>fetchLiveMatch(m), 20000);
+}
+function stopAutoRefresh(){
+  if(trackerState.timer){ clearInterval(trackerState.timer); trackerState.timer=null; }
+}
+
+function scoreBig(m){
+  const s = (m.home_score===null||m.away_score===null) ? "VS" : `${m.home_score} - ${m.away_score}`;
+  return s;
+}
+
+function statusTop(m){
+  if(m.status==="live") return `<span class="tracker-live-tag"><span class="dot"></span> مباشر ${m.minute?m.minute+"'":""}</span>`;
+  if(m.status==="ended") return `<span class="tracker-status">✅ انتهت المباراة</span>`;
+  return `<span class="tracker-status">⏰ تبدأ ${fmtKickoff(m.kickoff_at)}</span>`;
+}
+
+function trackerSummaryHtml(m){
+  return `
+  <div class="tracker-score">
+    <div class="t">
+      <img src="${esc(m.home.logo)}" onerror="this.style.opacity=.25">
+      <div class="nm">${esc(m.home.name)}</div>
+    </div>
+    <div class="mid">
+      <div class="big-score">${scoreBig(m)}</div>
+      ${statusTop(m)}
+    </div>
+    <div class="t">
+      <img src="${esc(m.away.logo)}" onerror="this.style.opacity=.25">
+      <div class="nm">${esc(m.away.name)}</div>
+    </div>
+  </div>
+
+  <div class="refresh-row">
+    <label class="switch">
+      <input type="checkbox" id="autoRefreshSwitch">
+      <span class="slider"></span>
+    </label>
+    <small>تحديث تلقائي كل 20 ثانية</small>
+    <button class="btn" onclick="fetchLiveMatch(trackerState.match)">🔄 تحديث الآن</button>
+  </div>
+
+  <div class="info-grid">
+    <div class="info-box"><div class="lbl">الدوري</div><div class="val">${esc(m._leagueName||"—")}</div></div>
+    <div class="info-box"><div class="lbl">موعد البدء</div><div class="val">${fmtKickoff(m.kickoff_at)}</div></div>
+    <div class="info-box"><div class="lbl">الحالة</div><div class="val">${m.status==="live"?"مباشر":m.status==="ended"?"منتهي":"مجدول"}</div></div>
+    <div class="info-box"><div class="lbl">معرّف المباراة (app)</div><div class="val">${m.id}</div></div>
+    <div class="info-box"><div class="lbl">معرّف المصدر (365scores)</div><div class="val">${esc(m.source_id||"—")}</div></div>
+    <div class="info-box"><div class="lbl">بث / مشاهدة</div><div class="val">${m.has_streams?"متاح":"غير متاح"}</div></div>
+  </div>
+
+  ${trackerState.apiError ? `<div class="iframe-note">⚠️ تعذّر جلب بيانات API: ${esc(trackerState.apiError)}<br>يمكنك محاولة فتح الرابط مباشرة من تبويب «الروابط».</div>` : ""}
+  ${trackerState.apiData ? `<div class="iframe-note">✅ تم تحديث البيانات من الـ API في ${new Date().toLocaleTimeString("ar")}</div>` : ""}
+  `;
+}
+
+function trackerLiveHtml(m){
+  const d = trackerState.apiData;
+  let inner = `<div class="iframe-note">🔴 هذه الشاشة تحاول جلب بيانات المباراة الحية من <code>api.auralocals.com/app/match/${m.id}</code> عبر CORS Proxy. إذا فشل التحميل، استخدم تبويب «الروابط» أو «البث».</div>`;
+
+  if(trackerState.apiError){
+    inner += `<div class="feed-empty">⚠️ ${esc(trackerState.apiError)}<br><br>الحل: افتح الرابط مباشرة من تبويب الروابط، أو استخدم Sportradar Widget من تبويب البث.</div>`;
+  } else if(d){
+    inner += `<div class="info-grid">
+      <div class="info-box"><div class="lbl">النتيجة (live)</div><div class="val">${(d.home_score ?? m.home_score ?? 0)} - ${(d.away_score ?? m.away_score ?? 0)}</div></div>
+      <div class="info-box"><div class="lbl">الدقيقة</div><div class="val">${d.minute || m.minute || "—"}</div></div>
+      <div class="info-box"><div class="lbl">الحالة</div><div class="val">${d.status || m.status}</div></div>
+      <div class="info-box"><div class="lbl">آخر تحديث</div><div class="val">${new Date().toLocaleTimeString("ar")}</div></div>
+    </div>`;
+    // show some events if exist
+    const events = d.events || d.timeline || d.incidents || [];
+    if(Array.isArray(events) && events.length){
+      inner += `<div class="section-title">الأحداث</div>`;
+      events.forEach(ev=>{
+        inner += `<div class="feed-item">
+          <div class="min">${ev.minute ?? ev.time ?? "—"}'</div>
+          <div class="txt">${esc(ev.text || ev.description || ev.type || JSON.stringify(ev))}
+            <small>${esc(ev.team || ev.side || "")}</small>
+          </div>
+        </div>`;
+      });
+    } else {
+      inner += `<div class="feed-empty">لا توجد أحداث مُعادة من الـ API (قد يعيد هيكلاً مختلفاً — افتح الرابط لرؤية JSON كامل).</div>`;
+    }
+  } else {
+    inner += `<div class="feed-empty">جاري تحميل البيانات الحية...</div>`;
+  }
+  return inner;
+}
+
+function trackerTimelineHtml(m){
+  const d = trackerState.apiData;
+  const events = (d && (d.events || d.timeline || d.incidents)) || [];
+  let inner = `<div class="iframe-note">⏱️ الجدول الزمني للأحداث. للأحداث الدقيقة يُنصح باستخدام Sportradar Timeline من تبويب «البث».</div>`;
+  if(!events.length){
+    inner += `<div class="feed-empty">لا توجد أحداث متاحة حالياً.<br><br>
+      يمكنك فتح: <a href="https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_timelinedelta/76638872" target="_blank" style="color:#93c5fd">match_timelinedelta/76638872</a>
+      (يحتاج معرّف Sportradar الخاص بهذه المباراة).</div>`;
+  } else {
+    events.forEach(ev=>{
+      inner += `<div class="feed-item">
+        <div class="min">${ev.minute ?? "—"}'</div>
+        <div class="txt">${esc(ev.text || ev.description || ev.type || JSON.stringify(ev))}</div>
+      </div>`;
+    });
+  }
+  return inner;
+}
+
+function trackerStreamHtml(m){
+  // حاول تضمين widgetloader عبر iframe
+  const widgetUrl = "https://widgets.sir.sportradar.com/f0c087409e8b510632407044a316885a/widgetloader?lang=en";
+  return `
+  <div class="iframe-note">
+    📺 <b>البث/التراكر من Sportradar</b><br>
+    هذه الصفحة تحاول تضمين <code>widgetloader</code>. لتفعيل التتبع الفعلي لكل مباراة، يحتاج الـ widget إلى <b>معرّف Sportradar</b> للمباراة (مثل <code>76638872</code>). بدون هذا المعرّف قد لا يظهر شيء.
+  </div>
+  <div class="iframe-wrap">
+    <iframe src="${widgetUrl}" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+  </div>
+  <div style="margin-top:12px" class="link-list">
+    <a class="link-item" href="https://widgets.sir.sportradar.com/f0c087409e8b510632407044a316885a/widgetloader" target="_blank">
+      <span class="icon">🔗</span>
+      <div><div>فتح Widget Loader مباشرة</div><div class="url">widgets.sir.sportradar.com/.../widgetloader</div></div>
+    </a>
+    <a class="link-item" href="https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_info/76638872" target="_blank">
+      <span class="icon">📡</span>
+      <div><div>Match Info (JSON)</div><div class="url">match_info/76638872</div></div>
+    </a>
+    <a class="link-item" href="https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_timelinedelta/76638872" target="_blank">
+      <span class="icon">⏱️</span>
+      <div><div>Match Timeline (JSON)</div><div class="url">match_timelinedelta/76638872</div></div>
+    </a>
+  </div>`;
+}
+
+function trackerLinksHtml(m){
+  const links = [
+    { icon:"📄", title:`تفاصيل المباراة (app)`, url:`https://api.auralocals.com/app/match/${m.id}?lang=en` },
+    { icon:"🔗", title:"قائمة مباريات اليوم (live)", url:`https://api.auralocals.com/app/matches?day=2026-12-04&tz=60&live=1` },
+    { icon:"🔗", title:"قائمة مباريات اليوم (lite/open)", url:`https://api.auralocals.com/app/matches?day=2026-12-04&tz=60&lite=1&open=17` },
+    { icon:"🏆", title:"ترتيب الدوري (standings)", url:`https://api.auralocals.com/app/standings?league=${m._leagueId}&lang=en` },
+    { icon:"🎛️", title:"Sportradar Widget Loader", url:"https://widgets.sir.sportradar.com/f0c087409e8b510632407044a316885a/widgetloader" },
+    { icon:"🔑", title:"Sportradar Licensing", url:"https://widgets.sir.sportradar.com/f0c087409e8b510632407044a316885a/licensing" },
+    { icon:"📡", title:"Sportradar Match Info", url:"https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_info/76638872" },
+    { icon:"⏱️", title:"Sportradar Timeline Delta", url:"https://lmt.fn.sportradar.com/common/en/Etc:UTC/gismo/match_timelinedelta/76638872" }
+  ];
+  return `<div class="link-list">` + links.map(l=>`
+    <a class="link-item" href="${l.url}" target="_blank" rel="noopener">
+      <span class="icon">${l.icon}</span>
+      <div><div>${l.title}</div><div class="url">${esc(l.url)}</div></div>
+    </a>`).join("") + `</div>`;
+}
+
+/* tabs switch */
+document.getElementById("trackerTabs").addEventListener("click", e=>{
+  const btn = e.target.closest("button[data-tab]");
+  if(!btn) return;
+  trackerState.tab = btn.dataset.tab;
+  document.querySelectorAll("#trackerTabs button").forEach(b=>b.classList.toggle("active", b===btn));
+  renderTrackerBody();
+});
+
+/* ============================================================
+   6) ENDPOINTS MODAL
+   ============================================================ */
+document.getElementById("endpointsBtn").onclick = ()=>{
+  let html = "";
+  Object.entries(ENDPOINTS).forEach(([cat, list])=>{
+    html += `<div class="endpoint-cat"><h4>${cat}</h4>`;
+    list.forEach(l=>{
+      html += `<a class="link-item" href="${l.url}" target="_blank" rel="noopener">
+        <span class="icon">🔗</span>
+        <div><div>${esc(l.label)}</div><div class="url">${esc(l.url)}</div></div>
+      </a>`;
+    });
+    html += `</div>`;
+  });
+  document.getElementById("endpointsBody").innerHTML = html;
+  document.getElementById("endpointsModal").classList.add("show");
+};
+
+/* ============================================================
+   7) MODALS CLOSE
+   ============================================================ */
+function closeModal(id){
+  document.getElementById(id).classList.remove("show");
+  if(id==="trackerModal"){ stopAutoRefresh(); trackerState.autoRefresh=false; }
+}
+document.querySelectorAll(".modal").forEach(m=>{
+  m.addEventListener("click", e=>{ if(e.target===m) closeModal(m.id); });
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape"){ closeModal("trackerModal"); closeModal("endpointsModal"); }
+});
+
+/* ============================================================
+   8) FILTERS & SEARCH
+   ============================================================ */
+document.querySelectorAll(".filter-btns button").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll(".filter-btns button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    state.filter = b.dataset.filter;
+    render();
+  };
+});
+document.getElementById("search").addEventListener("input", e=>{
+  state.search = e.target.value.trim();
+  render();
+});
+
+/* refresh button */
+document.getElementById("refreshBtn").onclick = ()=>render();
+
+/* ============================================================
+   9) INIT
+   ============================================================ */
+document.getElementById("dayLabel").textContent = DATA.day;
+render();
+</script>
+
 </body>
-                                         </html>
+</html>
