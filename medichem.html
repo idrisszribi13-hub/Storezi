@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>لوحة تحكم Medichem Enterprise - إداريات الفايربيز والتحليلات</title>
+  <title>لوحة تحكم Medichem Enterprise - التحكم الكامل بالمنتجات والبنرات والصيانة</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts Cairo -->
@@ -13,7 +13,7 @@
       theme: {
         extend: {
           fontFamily: { cairo: ['Cairo', 'sans-serif'] },
-          colors: { henkelRed: '#E30613', darkGrey: '#2D2D2D' }
+          colors: { henkelRed: '#E30613', darkGrey: '#2D2D2D', tangitBlue: '#00529C' }
         }
       }
     }
@@ -28,7 +28,7 @@
   <!-- Firebase JS SDK v10 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
     import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
 
     const firebaseConfig = {
@@ -45,32 +45,32 @@
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
       storage = getStorage(app);
-      console.log("Firebase initialized");
+      console.log("Firebase initialized successfully");
     } catch(e) {
       console.warn("إعدادات الفايربيز افتراضية:", e);
     }
 
     window.db = db;
     window.storage = storage;
-    window.fsMethods = { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, onSnapshot, serverTimestamp, storageRef, uploadBytes, getDownloadURL };
+    window.fsMethods = { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, setDoc, onSnapshot, serverTimestamp, storageRef, uploadBytes, getDownloadURL };
   </script>
 </head>
 <body class="bg-gray-100 font-cairo text-gray-800 antialiased min-h-screen">
 
   <!-- Header -->
   <header class="bg-henkelRed text-white shadow-lg sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-henkelRed font-bold text-xl shadow">
           <i class="fa-solid fa-flask"></i>
         </div>
         <div>
-          <h1 class="text-2xl font-bold tracking-wide">Medichem Enterprise Dashboard</h1>
-          <p class="text-xs text-red-100">لوحة التحكم الإدارية والتحليلات لمنتجات Henkel / Pattex / Tangit</p>
+          <h1 class="text-2xl font-bold tracking-wide">Medichem Control Center</h1>
+          <p class="text-xs text-red-100">إدارة المنتجات، البنرات الإعلانية، ووضعية الصيانة لـ Henkel / Pattex / Tangit</p>
         </div>
       </div>
       <div class="flex items-center gap-3">
-        <button onclick="exportProductsToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg font-bold flex items-center gap-2 shadow">
+        <button onclick="exportProductsToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg font-bold flex items-center gap-2 shadow transition">
           <i class="fa-solid fa-file-excel text-sm"></i> تصدير البيانات إلى Excel
         </button>
         <span class="bg-red-800 text-xs text-white px-3 py-2 rounded-lg"><i class="fa-solid fa-circle text-green-400 text-[10px] ml-1"></i> متصل بالفايربيز</span>
@@ -79,6 +79,27 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-6 py-8">
+
+    <!-- 🛑 Section 0: Maintenance Mode Control Panel -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm mb-8 border-r-8 border-amber-500 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div class="flex items-center gap-4">
+        <div class="w-14 h-14 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-screwdriver-wrench"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-gray-800">وضعية الصيانة الفنية للتطبيق (Maintenance Mode)</h2>
+          <p class="text-xs text-gray-500">عند تفعيل وضعية الصيانة يتم قفل التصفح مؤقتاً للمستخدمين وإظهار رسالة التحديث الفني.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-4 w-full md:w-auto">
+        <input type="text" id="maintenanceMsgInput" value="التطبيق يخضع حالياً لعملية صيانة وتحديث فني دورية لتطوير الخدمات." placeholder="رسالة الصيانة للمستخدمين..." class="text-xs p-3 border rounded-xl w-full md:w-72">
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="maintenanceToggle" onchange="toggleMaintenanceMode(this.checked)" class="sr-only peer">
+          <div class="w-14 h-7 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-amber-500"></div>
+          <span id="maintenanceStatusText" class="ms-3 text-xs font-bold text-gray-700">معطلة</span>
+        </label>
+      </div>
+    </div>
 
     <!-- Dashboard Quick Stats -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -114,42 +135,43 @@
 
       <div class="bg-white p-6 rounded-2xl shadow-sm border-r-4 border-emerald-500 flex items-center justify-between">
         <div>
-          <p class="text-sm text-gray-500 font-semibold">طلبات الأسعار (Quotes)</p>
-          <h3 id="statQuotesCount" class="text-3xl font-extrabold text-gray-800 mt-1">2</h3>
+          <p class="text-sm text-gray-500 font-semibold">البنرات الإعلانية</p>
+          <h3 id="statBannersCount" class="text-3xl font-extrabold text-gray-800 mt-1">2</h3>
         </div>
         <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center text-xl">
-          <i class="fa-solid fa-file-invoice-dollar"></i>
+          <i class="fa-solid fa-images"></i>
         </div>
       </div>
     </div>
 
-    <!-- 📈 Section 1: Interactive Analytics Charts -->
+    <!-- 🖼️ Section 1: Dynamic Banners Management Panel -->
     <div class="bg-white p-6 rounded-2xl shadow-sm mb-8">
-      <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-        <i class="fa-solid fa-chart-pie text-henkelRed"></i>
-        الرسوم البيانية والتحليلات التفاعلية
-      </h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div class="bg-gray-50 p-4 rounded-xl border">
-          <canvas id="brandChart" height="200"></canvas>
-        </div>
-        <div class="bg-gray-50 p-4 rounded-xl border">
-          <canvas id="quotesMonthlyChart" height="200"></canvas>
-        </div>
+      <div class="flex items-center justify-between mb-4 pb-3 border-b">
+        <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-rectangle-ad text-henkelRed"></i>
+          نظام وإدارة البنرات والعروض الترويجية (Banners System)
+        </h2>
+        <button onclick="openBannerModal()" class="bg-henkelRed hover:bg-red-700 text-white text-xs px-4 py-2 rounded-xl font-bold flex items-center gap-2">
+          <i class="fa-solid fa-plus"></i> إضافة بنر إعلاني جديد
+        </button>
+      </div>
+
+      <div id="bannersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Dynamic Banners Cards rendered here -->
       </div>
     </div>
 
-    <!-- Layout Grid: Form & Tables -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Layout Grid: Product Form & Table -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
 
       <!-- ➕ Form: Add / Edit Product -->
       <div class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm">
         <div class="flex items-center justify-between border-b pb-4 mb-4">
           <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
-            <i class="fa-solid fa-plus-circle text-henkelRed"></i>
-            <span id="formTitle">إضافة منتج جديد</span>
+            <i class="fa-solid fa-pen-to-square text-henkelRed"></i>
+            <span id="formTitle">إضافة / تعديل منتج</span>
           </h2>
-          <button id="btnResetForm" onclick="resetProductForm()" class="hidden text-xs text-gray-500 hover:text-red-600">إلغاء التعديل</button>
+          <button id="btnResetForm" onclick="resetProductForm()" class="hidden text-xs text-red-600 hover:underline font-bold">إلغاء التعديل</button>
         </div>
 
         <form id="productForm" onsubmit="handleProductSubmit(event)" class="space-y-4">
@@ -157,7 +179,7 @@
 
           <div>
             <label for="prodName" class="block text-xs font-bold text-gray-700 mb-1">اسم المنتج *</label>
-            <input type="text" id="prodName" required placeholder="مثال: Pattex No More Nails Waterproof" class="w-full text-sm p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-henkelRed focus:outline-none">
+            <input type="text" id="prodName" required placeholder="مثال: Pattex No More Nails Waterproof" class="w-full text-sm p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-henkelRed">
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -192,79 +214,115 @@
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="prodTdsUrl" class="block text-xs font-bold text-gray-700 mb-1">رابط النشرة الفنية (TDS PDF)</label>
+              <label for="prodTdsUrl" class="block text-xs font-bold text-gray-700 mb-1">النشرة الفنية (TDS PDF)</label>
               <input type="url" id="prodTdsUrl" placeholder="https://.../tds.pdf" class="w-full text-sm p-2.5 border border-gray-200 rounded-xl text-xs">
             </div>
             <div>
-              <label for="prodSdsUrl" class="block text-xs font-bold text-gray-700 mb-1">رابط ملف السلامة (SDS PDF)</label>
+              <label for="prodSdsUrl" class="block text-xs font-bold text-gray-700 mb-1">ملف السلامة (SDS PDF)</label>
               <input type="url" id="prodSdsUrl" placeholder="https://.../sds.pdf" class="w-full text-sm p-2.5 border border-gray-200 rounded-xl text-xs">
             </div>
           </div>
 
           <button type="submit" id="btnSaveProduct" class="w-full bg-henkelRed hover:bg-red-700 text-white font-bold py-3 rounded-xl transition shadow">
-            حفظ وإضافة المنتج إلى الفايربيز
+            حفظ وإرسال التعديلات للفايربيز
           </button>
         </form>
       </div>
 
-      <!-- 📋 Table: Products List & Quotes -->
-      <div class="lg:col-span-2 space-y-6">
-
-        <div class="bg-white p-6 rounded-2xl shadow-sm">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
-            <h2 class="text-lg font-bold text-gray-800">قائمة منتجات Medichem الكيميائية</h2>
-            <input type="text" id="searchTable" onkeyup="filterProductsTable()" placeholder="بحث سريع في الجدول..." class="text-xs p-2 border border-gray-200 rounded-lg w-full sm:w-48">
-          </div>
-
-          <div class="overflow-x-auto">
-            <table id="productsTable" class="w-full text-right text-xs">
-              <thead>
-                <tr class="bg-gray-50 text-gray-600 border-b">
-                  <th class="p-3">الصورة</th>
-                  <th class="p-3">اسم المنتج</th>
-                  <th class="p-3">الباركود</th>
-                  <th class="p-3">العلامة</th>
-                  <th class="p-3">الفئة</th>
-                  <th class="p-3 text-center">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody id="productsTableBody" class="divide-y divide-gray-100">
-              </tbody>
-            </table>
+      <!-- 📋 Table: Products List & Brand Filter -->
+      <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
+          <h2 class="text-lg font-bold text-gray-800">كتالوج المنتجات وتصفية الماركات</h2>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <select id="brandFilterSelect" onchange="filterProductsTable()" class="text-xs p-2 border border-gray-200 rounded-lg bg-white">
+              <option value="الكل">كل الماركات (Pattex / Tangit / Henkel)</option>
+              <option value="Pattex">Pattex فقط</option>
+              <option value="Tangit">Tangit فقط</option>
+              <option value="Henkel">Henkel فقط</option>
+            </select>
+            <input type="text" id="searchTable" onkeyup="filterProductsTable()" placeholder="بحث باسم المنتج..." class="text-xs p-2 border border-gray-200 rounded-lg w-full sm:w-40">
           </div>
         </div>
 
-        <div class="bg-white p-6 rounded-2xl shadow-sm">
-          <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-            <i class="fa-solid fa-envelope-open-text text-emerald-600"></i>
-            طلبات عروض الأسعار الواردة من الموزعين (Quotes)
-          </h2>
-          <div class="overflow-x-auto">
-            <table class="w-full text-right text-xs">
-              <thead>
-                <tr class="bg-gray-50 text-gray-600 border-b">
-                  <th class="p-3">اسم العميل / الشركة</th>
-                  <th class="p-3">رقم الهاتف</th>
-                  <th class="p-3">العناصر المطلوب التسعير لها</th>
-                  <th class="p-3">الحالة</th>
-                </tr>
-              </thead>
-              <tbody id="quotesTableBody" class="divide-y divide-gray-100">
-                <tr class="hover:bg-gray-50">
-                  <td class="p-3 font-bold">شركة الأمل للمقاولات</td>
-                  <td class="p-3">+966 50 123 4567</td>
-                  <td class="p-3">Pattex Waterproof (20), Tangit Glue (50)</td>
-                  <td class="p-3"><span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-[10px] font-bold">قيد المراجعة</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <div class="overflow-x-auto">
+          <table id="productsTable" class="w-full text-right text-xs">
+            <thead>
+              <tr class="bg-gray-50 text-gray-600 border-b">
+                <th class="p-3">الصورة</th>
+                <th class="p-3">اسم المنتج</th>
+                <th class="p-3">العلامة</th>
+                <th class="p-3">الفئة</th>
+                <th class="p-3 text-center">الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody" class="divide-y divide-gray-100">
+            </tbody>
+          </table>
         </div>
-
       </div>
 
     </div>
+
+    <!-- 📈 Section 3: Interactive Analytics Charts -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm mb-8">
+      <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+        <i class="fa-solid fa-chart-pie text-henkelRed"></i>
+        الرسوم البيانية والتحليلات التفاعلية
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="bg-gray-50 p-4 rounded-xl border">
+          <canvas id="brandChart" height="200"></canvas>
+        </div>
+        <div class="bg-gray-50 p-4 rounded-xl border">
+          <canvas id="quotesMonthlyChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
   </main>
+
+  <!-- 🖼️ Modal: Add / Edit Banner -->
+  <div id="bannerModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex justify-between items-center pb-3 border-b mb-4">
+        <h3 class="font-bold text-gray-800 text-base" id="bannerModalTitle">إضافة بنر إعلاني جديد</h3>
+        <button onclick="closeBannerModal()" class="text-gray-400 hover:text-red-500"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form id="bannerForm" onsubmit="handleBannerSubmit(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="bannerId">
+        <div>
+          <label class="block font-bold mb-1">عنوان البنـر الإعلاني *</label>
+          <input type="text" id="bannerTitle" required placeholder="مثال: عروض Pattex الجديدة 🧪" class="w-full p-2.5 border rounded-xl">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">الوصف الفرعي للبنـر</label>
+          <input type="text" id="bannerSubtitle" placeholder="منتجات Pattex & Tangit الأصلية..." class="w-full p-2.5 border rounded-xl">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">رابط صورة البنـر (Direct Image URL)</label>
+          <input type="url" id="bannerImageUrl" placeholder="https://images.unsplash.com/..." class="w-full p-2.5 border rounded-xl">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">نص الزر التفاعلي</label>
+            <input type="text" id="bannerBtnText" placeholder="تصفح الكتالوج" class="w-full p-2.5 border rounded-xl">
+          </div>
+          <div>
+            <label class="block font-bold mb-1">رابط/مسار الزر</label>
+            <input type="text" id="bannerBtnRoute" placeholder="/products" class="w-full p-2.5 border rounded-xl">
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <input type="checkbox" id="bannerIsActive" checked class="w-4 h-4 text-henkelRed rounded">
+          <label for="bannerIsActive" class="font-bold text-gray-700">تفعيل ظهور البنـر في التطبيق فوراً</label>
+        </div>
+        <div class="flex gap-2 pt-4">
+          <button type="submit" class="w-full bg-henkelRed text-white py-2.5 rounded-xl font-bold shadow">حفظ البنـر</button>
+          <button type="button" onclick="closeBannerModal()" class="w-full bg-gray-100 text-gray-700 py-2.5 rounded-xl font-bold">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script>
     let sampleProducts = [
@@ -273,19 +331,53 @@
       { id: '3', name: 'Pattex Universal Sanitary Silicone', barcode: '6291100555555', brand: 'Pattex', category: 'سيليكون', description: 'مانع تسرب سيليكون صحي مقاوم للعفن', images: ['https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=150'] }
     ];
 
+    let sampleBanners = [
+      { id: 'b1', title: 'حلول الكيمياء الإنشائية واللواصق الاحترافية 🧪', subtitle: 'منتجات Pattex & Tangit الأصلية مع النشرات الفنية المعتمدة وحاسبة الاستهلاك.', imageUrl: '', btnText: 'تصفح الكتالوج الكامل', btnRoute: '/products', active: true },
+      { id: 'b2', title: 'خصومات الموزعين والتجّار 📦', subtitle: 'احصل على أسعار الجملة لمنتجات تانجيت وغراء أنابيب الضغط.', imageUrl: '', btnText: 'طلب عرض سعر', btnRoute: '/quote-cart', active: true }
+    ];
+
+    // Maintenance Toggle logic
+    function toggleMaintenanceMode(isMaintenance) {
+      const text = document.getElementById('maintenanceStatusText');
+      text.innerText = isMaintenance ? "مُفعلة (مُقفل للمستخدمين)" : "معطلة";
+      text.className = isMaintenance ? "ms-3 text-xs font-bold text-amber-600" : "ms-3 text-xs font-bold text-gray-700";
+
+      const msg = document.getElementById('maintenanceMsgInput').value;
+
+      if (window.db && window.fsMethods) {
+        try {
+          window.fsMethods.setDoc(window.fsMethods.doc(window.db, 'settings', 'app_config'), {
+            isMaintenanceMode: isMaintenance,
+            maintenanceMessage: msg,
+            updatedAt: window.fsMethods.serverTimestamp()
+          });
+        } catch(e) { console.error("Firestore config save notice:", e); }
+      }
+    }
+
+    // Render Products Table with Brand Filter & Edit Support
     function renderMockProducts() {
+      const selectedBrand = document.getElementById('brandFilterSelect')?.value || 'الكل';
+      const search = (document.getElementById('searchTable')?.value || '').toLowerCase();
       const tbody = document.getElementById('productsTableBody');
-      tbody.innerHTML = sampleProducts.map(p => `
+
+      const filtered = sampleProducts.filter(p => {
+        const matchBrand = selectedBrand === 'الكل' || p.brand === selectedBrand;
+        const matchSearch = !search || p.name.toLowerCase().includes(search);
+        return matchBrand && matchSearch;
+      });
+
+      tbody.innerHTML = filtered.map(p => `
         <tr class="hover:bg-gray-50 transition">
           <td class="p-3">
             <img src="${p.images[0] || 'https://via.placeholder.com/50'}" class="w-10 h-10 object-cover rounded-lg border">
           </td>
           <td class="p-3 font-bold text-gray-800">${p.name}</td>
-          <td class="p-3 text-gray-500 font-mono text-[11px]">${p.barcode || 'غير محدد'}</td>
           <td class="p-3"><span class="bg-red-100 text-red-700 px-2 py-0.5 rounded-md font-bold">${p.brand}</span></td>
           <td class="p-3 text-gray-500">${p.category}</td>
-          <td class="p-3 text-center">
-            <button onclick="deleteProduct('${p.id}')" class="text-red-500 hover:text-red-700 p-1"><i class="fa-solid fa-trash"></i></button>
+          <td class="p-3 text-center space-x-2 space-x-reverse">
+            <button onclick="editProduct('${p.id}')" title="تعديل المنتج" class="text-blue-600 hover:text-blue-800 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="deleteProduct('${p.id}')" title="حذف المنتج" class="text-red-500 hover:text-red-700 p-1"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
       `).join('');
@@ -297,8 +389,27 @@
       updateCharts();
     }
 
+    function editProduct(id) {
+      const p = sampleProducts.find(item => item.id === id);
+      if (!p) return;
+
+      document.getElementById('productId').value = p.id;
+      document.getElementById('prodName').value = p.name;
+      document.getElementById('prodBrand').value = p.brand;
+      document.getElementById('prodCategory').value = p.category;
+      document.getElementById('prodBarcode').value = p.barcode || '';
+      document.getElementById('prodDescription').value = p.description;
+      document.getElementById('prodImageUrl').value = p.images[0] || '';
+      document.getElementById('prodTdsUrl').value = p.tdsUrl || '';
+      document.getElementById('prodSdsUrl').value = p.sdsUrl || '';
+
+      document.getElementById('formTitle').innerText = 'تعديل بيانات المنتج: ' + p.name;
+      document.getElementById('btnResetForm').classList.remove('hidden');
+    }
+
     async function handleProductSubmit(e) {
       e.preventDefault();
+      const id = document.getElementById('productId').value;
       const name = document.getElementById('prodName').value;
       const brand = document.getElementById('prodBrand').value;
       const category = document.getElementById('prodCategory').value;
@@ -308,31 +419,19 @@
       const tdsUrl = document.getElementById('prodTdsUrl').value;
       const sdsUrl = document.getElementById('prodSdsUrl').value;
 
-      const newProd = {
-        id: Date.now().toString(),
-        name, brand, category, barcode, description,
-        images: [imageUrl],
-        tdsUrl, sdsUrl
-      };
-
-      if (window.db && window.fsMethods) {
-        try {
-          await window.fsMethods.addDoc(window.fsMethods.collection(window.db, 'products'), {
-            name, brand, category, barcode, description,
-            images: [imageUrl],
-            tdsUrl, sdsUrl,
-            createdAt: window.fsMethods.serverTimestamp()
-          });
-          alert("تمت إضافة المنتج بنجاح إلى Cloud Firestore!");
-        } catch(err) {
-          sampleProducts.push(newProd);
-          renderMockProducts();
+      if (id) {
+        // Edit Mode
+        const index = sampleProducts.findIndex(p => p.id === id);
+        if (index >= 0) {
+          sampleProducts[index] = { id, name, brand, category, barcode, description, images: [imageUrl], tdsUrl, sdsUrl };
         }
       } else {
+        // Add Mode
+        const newProd = { id: Date.now().toString(), name, brand, category, barcode, description, images: [imageUrl], tdsUrl, sdsUrl };
         sampleProducts.push(newProd);
-        renderMockProducts();
       }
 
+      renderMockProducts();
       resetProductForm();
     }
 
@@ -347,17 +446,66 @@
       document.getElementById('productForm').reset();
       document.getElementById('productId').value = '';
       document.getElementById('formTitle').innerText = 'إضافة منتج جديد';
+      document.getElementById('btnResetForm').classList.add('hidden');
     }
 
     function filterProductsTable() {
-      const q = document.getElementById('searchTable').value.toLowerCase();
-      const rows = document.querySelectorAll('#productsTableBody tr');
-      rows.forEach(r => {
-        r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none';
-      });
+      renderMockProducts();
     }
 
-    // Export to Excel Function using SheetJS
+    // Banners System Render & Control
+    function renderBanners() {
+      const grid = document.getElementById('bannersGrid');
+      grid.innerHTML = sampleBanners.map(b => `
+        <div class="border rounded-2xl p-4 bg-gray-50 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="${b.active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'} text-[10px] font-bold px-2 py-0.5 rounded-full">
+                ${b.active ? 'مُفعل في التطبيق' : 'غير مُفعل'}
+              </span>
+              <button onclick="toggleBannerActive('${b.id}')" class="text-xs text-blue-600 hover:underline">تبديل الحالة</button>
+            </div>
+            <h4 class="font-bold text-gray-800 text-sm">${b.title}</h4>
+            <p class="text-xs text-gray-500 mt-1">${b.subtitle}</p>
+          </div>
+          <div class="pt-2 border-t flex justify-between items-center text-xs">
+            <span class="font-bold text-henkelRed"><i class="fa-solid fa-link ml-1"></i>${b.btnText} (${b.btnRoute})</span>
+            <button onclick="deleteBanner('${b.id}')" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('statBannersCount').innerText = sampleBanners.length;
+    }
+
+    function openBannerModal() { document.getElementById('bannerModal').classList.remove('hidden'); document.getElementById('bannerModal').classList.add('flex'); }
+    function closeBannerModal() { document.getElementById('bannerModal').classList.add('hidden'); document.getElementById('bannerModal').classList.remove('flex'); }
+
+    function handleBannerSubmit(e) {
+      e.preventDefault();
+      const title = document.getElementById('bannerTitle').value;
+      const subtitle = document.getElementById('bannerSubtitle').value;
+      const imageUrl = document.getElementById('bannerImageUrl').value;
+      const btnText = document.getElementById('bannerBtnText').value || 'تصفح الآن';
+      const btnRoute = document.getElementById('bannerBtnRoute').value || '/products';
+      const active = document.getElementById('bannerIsActive').checked;
+
+      sampleBanners.push({ id: Date.now().toString(), title, subtitle, imageUrl, btnText, btnRoute, active });
+      renderBanners();
+      closeBannerModal();
+    }
+
+    function toggleBannerActive(id) {
+      const b = sampleBanners.find(item => item.id === id);
+      if (b) { b.active = !b.active; renderBanners(); }
+    }
+
+    function deleteBanner(id) {
+      sampleBanners = sampleBanners.filter(b => b.id !== id);
+      renderBanners();
+    }
+
+    // Export to Excel
     function exportProductsToExcel() {
       const exportData = sampleProducts.map(p => ({
         'معرف المنتج': p.id,
@@ -367,16 +515,13 @@
         'الفئة': p.category,
         'الوصف الفني': p.description
       }));
-
       const worksheet = XLSX.utils.json_to_sheet(exportData);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, "منتجات Medichem");
       XLSX.writeFile(workbook, "Medichem_Products_Catalog.xlsx");
     }
 
-    // Chart.js Rendering
     let brandChartInstance, quotesChartInstance;
-
     function updateCharts() {
       const pattexCount = sampleProducts.filter(p => p.brand === 'Pattex').length;
       const tangitCount = sampleProducts.filter(p => p.brand === 'Tangit').length;
@@ -388,15 +533,9 @@
         type: 'doughnut',
         data: {
           labels: ['Pattex', 'Tangit', 'Henkel'],
-          datasets: [{
-            data: [pattexCount, tangitCount, henkelCount],
-            backgroundColor: ['#E30613', '#1D4ED8', '#1F2937']
-          }]
+          datasets: [{ data: [pattexCount, tangitCount, henkelCount], backgroundColor: ['#E30613', '#00529C', '#1F2937'] }]
         },
-        options: {
-          responsive: true,
-          plugins: { title: { display: true, text: 'توزيع منتجات الكتالوج حسب العلامة' } }
-        }
+        options: { responsive: true, plugins: { title: { display: true, text: 'توزيع منتجات الكتالوج حسب العلامة' } } }
       });
 
       if (quotesChartInstance) quotesChartInstance.destroy();
@@ -405,20 +544,14 @@
         type: 'bar',
         data: {
           labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
-          datasets: [{
-            label: 'طلبات الأسعار الواردة (Quotes)',
-            data: [12, 19, 15, 25, 22, 30],
-            backgroundColor: '#10B981'
-          }]
+          datasets: [{ label: 'طلبات الأسعار الواردة', data: [12, 19, 15, 25, 22, 30], backgroundColor: '#10B981' }]
         },
-        options: {
-          responsive: true,
-          plugins: { title: { display: true, text: 'معدل الطلبات الشهري من الموزعين' } }
-        }
+        options: { responsive: true, plugins: { title: { display: true, text: 'معدل الطلبات الشهري من الموزعين' } } }
       });
     }
 
     renderMockProducts();
+    renderBanners();
   </script>
 </body>
 </html>
