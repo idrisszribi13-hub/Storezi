@@ -25,6 +25,9 @@ wss.on('connection', (ws) => {
           return;
         }
 
+        ws.peerId = peers.size; // 0 for first peer, 1 for second peer
+        ws.send(JSON.stringify({ type: 'welcome', peerId: ws.peerId }));
+
         // Notify existing peers that a new peer joined
         for (const peer of peers) {
           if (peer.readyState === WebSocket.OPEN) {
@@ -34,7 +37,7 @@ wss.on('connection', (ws) => {
 
         peers.add(ws);
         ws.roomId = msg.roomId;
-        console.log(`Peer joined room: ${msg.roomId}, total: ${peers.size}`);
+        console.log(`Peer joined room: ${msg.roomId}, peerId: ${ws.peerId}, total: ${peers.size}`);
         broadcastRoomStatus(msg.roomId);
         return;
       }
