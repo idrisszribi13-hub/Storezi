@@ -1,22 +1,39 @@
 const WebSocket = require('ws');
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 10000;
 const wss = new WebSocket.Server({ port: PORT });
 const rooms = new Map(); // roomId -> Set<ws>
 
 console.log(`Signaling server listening on port ${PORT}`);
 
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+
   ws.on('message', (data) => {
     try {
       const msg = JSON.parse(data);
+      if (!msg || typeof msg.type !== 'string') return;
+
       if (msg.type === 'join') {
+        if (typeof msg.roomId !== 'string' || msg.roomId.length > 64) return;
         if (!rooms.has(msg.roomId)) rooms.set(msg.roomId, new Set());
-        rooms.get(msg.roomId).add(ws);
+        const peers = rooms.get(msg.roomId);
+
+        // Notify existing peers that a new peer joined
+        for (const peer of peers) {
+          if (peer.readyState === WebSocket.OPEN) {
+            peer.send(JSON.stringify({ type: 'peer-joined' }));
+          }
+        }
+
+        peers.add(ws);
         ws.roomId = msg.roomId;
-        console.log(`Peer joined room: ${msg.roomId}, total: ${rooms.get(msg.roomId).size}`);
+        console.log(`Peer joined room: ${msg.roomId}, total: ${peers.size}`);
         broadcastRoomStatus(msg.roomId);
         return;
       }
+
+      if (!ws.roomId) return;
       broadcast(ws.roomId, msg, ws);
     } catch (e) {
       console.error('Error handling message:', e);
@@ -34,6 +51,22 @@ wss.on('connection', (ws) => {
       }
     }
   });
+});
+
+// Heartbeat interval to keep Render free tier alive
+const interval = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) {
+      ws.terminate();
+      continue;
+    }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 30000);
+
+wss.on('close', () => {
+  clearInterval(interval);
 });
 
 function broadcastRoomStatus(roomId) {
