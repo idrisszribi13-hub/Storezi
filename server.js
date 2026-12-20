@@ -10,65 +10,100 @@ wss.on('connection', (ws) => {
   ws.on('pong', () => { ws.isAlive = true; });
 
   ws.on('message', (data) => {
+    let msg;
     try {
-      const msg = JSON.parse(data);
-      if (!msg || typeof msg.type !== 'string') return;
+      msg = JSON.parse(data.toString());
+    } catch (e) {
+      return;
+    }
+    if (!msg || typeof msg.type !== 'string') return;
 
-      if (msg.type === 'join') {
-        if (typeof msg.roomId !== 'string' || msg.roomId.length > 64) return;
-        if (!rooms.has(msg.roomId)) rooms.set(msg.roomId, new Set());
-        const peers = rooms.get(msg.roomId);
-
-        // Clean up dead sockets first
-        for (const peer of peers) {
-          if (peer.readyState !== WebSocket.OPEN) {
-            peers.delete(peer);
-          }
-        }
-
-        if (peers.size >= 2) {
-          ws.send(JSON.stringify({ type: 'room-full' }));
-          ws.close();
-          return;
-        }
-
-        ws.peerId = peers.size; // 0 or 1
-        ws.send(JSON.stringify({ type: 'welcome', peerId: ws.peerId }));
-
-        // Notify existing peers
-        for (const peer of peers) {
-          if (peer.readyState === WebSocket.OPEN) {
-            peer.send(JSON.stringify({ type: 'peer-joined' }));
-          }
-        }
-
-        peers.add(ws);
-        ws.roomId = msg.roomId;
-        console.log(`Peer joined room: ${msg.roomId}, peerId: ${ws.peerId}, total: ${peers.size}`);
-        broadcastRoomStatus(msg.roomId);
+    if (msg.type === 'join') {
+      if (typeof msg.roomId !== 'string' || msg.roomId.length === 0 || msg.roomId.length > 64) {
         return;
       }
 
-      if (!ws.roomId) return;
-      broadcast(ws.roomId, msg, ws);
-    } catch (e) {
-      console.error('Error handling message:', e);
+      if (!rooms.has(msg.roomId)) rooms.set(msg.roomId, new Set());
+      const peers = rooms.get(msg.roomId);
+
+      // احذف الاتصالات الميتة
+      for (const peer of [...peers]) {
+        if (peer.readyState !== WebSocket.OPEN) {
+          peers.delete(peer);
+        }
+      }
+
+      // تجاهل انضمام متكرر
+      if (peers.has(ws)) return;
+
+      // الغرفة ممتلئة
+      if (peers.size >= 2) {
+        ws.send(JSON.stringify({ type: 'room-full' }));
+        ws.close();
+        return;
+      }
+
+      // peerId فريد (0 أو 1) — يعتمد على المستخدم حالياً وليس على الحجم
+      const usedIds = new Set([...peers].map((p) => p.peerId));
+      ws.peerId = usedIds.has(0) ? 1 : 0;
+      ws.roomId = msg.roomId;
+
+      const hasPeer = peers.size > 0;
+
+      // أبلغ المنضم الجديد أولاً
+      ws.send(JSON.stringify({
+        type: 'welcome',
+        peerId: ws.peerId,
+        hasPeer,
+      }));
+
+      // ثم أبلغ القرناء الحاليين أن قريناً انضم
+      for (const peer of peers) {
+        if (peer.readyState === WebSocket.OPEN) {
+          peer.send(JSON.stringify({ type: 'peer-joined' }));
+        }
+      }
+
+      peers.add(ws);
+      console.log(
+        `Peer joined: room=${ws.roomId}, id=${ws.peerId}, total=${peers.size}, hasPeer=${hasPeer}`,
+      );
+
+      broadcastRoomStatus(msg.roomId);
+      return;
     }
+
+    if (!ws.roomId) return;
+    broadcast(ws.roomId, msg, ws);
   });
 
   ws.on('close', () => {
     if (ws.roomId && rooms.has(ws.roomId)) {
-      rooms.get(ws.roomId).delete(ws);
-      console.log(`Peer left room: ${ws.roomId}, total: ${rooms.get(ws.roomId).size}`);
-      if (rooms.get(ws.roomId).size === 0) {
+      const peers = rooms.get(ws.roomId);
+      peers.delete(ws);
+      console.log(`Peer left: room=${ws.roomId}, id=${ws.peerId}, total=${peers.size}`);
+
+      // أبلغ المتبقي أن الطرف الآخر غادر
+      for (const peer of peers) {
+        if (peer.readyState === WebSocket.OPEN) {
+          peer.send(JSON.stringify({ type: 'peer-left' }));
+        }
+      }
+
+      if (peers.size === 0) {
         rooms.delete(ws.roomId);
       } else {
         broadcastRoomStatus(ws.roomId);
       }
     }
   });
+
+  ws.on('error', (err) => {
+    console.error('WS error:', err.message);
+  });
 });
 
+// Heartbeat لمنع اتصالات ميتة
 const interval = setInterval(() => {
   for (const ws of wss.clients) {
     if (!ws.isAlive) {
@@ -87,10 +122,8 @@ wss.on('close', () => {
 function broadcastRoomStatus(roomId) {
   const peers = rooms.get(roomId);
   if (!peers) return;
-  for (const peer of peers) {
-    if (peer.readyState !== WebSocket.OPEN) {
-      peers.delete(peer);
-    }
+  for (const peer of [...peers]) {
+    if (peer.readyState !== WebSocket.OPEN) peers.delete(peer);
   }
   const count = peers.size;
   const payload = JSON.stringify({ type: 'room-status', peerCount: count });
