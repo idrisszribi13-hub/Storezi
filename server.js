@@ -26,38 +26,33 @@ wss.on('connection', (ws) => {
       if (!rooms.has(msg.roomId)) rooms.set(msg.roomId, new Set());
       const peers = rooms.get(msg.roomId);
 
-      // احذف الاتصالات الميتة
+      // Clean dead sockets
       for (const peer of [...peers]) {
         if (peer.readyState !== WebSocket.OPEN) {
           peers.delete(peer);
         }
       }
 
-      // تجاهل انضمام متكرر
       if (peers.has(ws)) return;
 
-      // الغرفة ممتلئة
       if (peers.size >= 2) {
         ws.send(JSON.stringify({ type: 'room-full' }));
         ws.close();
         return;
       }
 
-      // peerId فريد (0 أو 1) — يعتمد على المستخدم حالياً وليس على الحجم
       const usedIds = new Set([...peers].map((p) => p.peerId));
       ws.peerId = usedIds.has(0) ? 1 : 0;
       ws.roomId = msg.roomId;
 
       const hasPeer = peers.size > 0;
 
-      // أبلغ المنضم الجديد أولاً
       ws.send(JSON.stringify({
         type: 'welcome',
         peerId: ws.peerId,
         hasPeer,
       }));
 
-      // ثم أبلغ القرناء الحاليين أن قريناً انضم
       for (const peer of peers) {
         if (peer.readyState === WebSocket.OPEN) {
           peer.send(JSON.stringify({ type: 'peer-joined' }));
@@ -65,15 +60,18 @@ wss.on('connection', (ws) => {
       }
 
       peers.add(ws);
-      console.log(
-        `Peer joined: room=${ws.roomId}, id=${ws.peerId}, total=${peers.size}, hasPeer=${hasPeer}`,
-      );
+      console.log(`Peer joined: room=${ws.roomId}, id=${ws.peerId}, total=${peers.size}, hasPeer=${hasPeer}`);
 
       broadcastRoomStatus(msg.roomId);
       return;
     }
 
     if (!ws.roomId) return;
+
+    if (msg.type === 'offer' || msg.type === 'answer' || msg.type === 'candidate') {
+      console.log(`[peer ${ws.peerId}] relay ${msg.type}`);
+    }
+
     broadcast(ws.roomId, msg, ws);
   });
 
@@ -83,7 +81,6 @@ wss.on('connection', (ws) => {
       peers.delete(ws);
       console.log(`Peer left: room=${ws.roomId}, id=${ws.peerId}, total=${peers.size}`);
 
-      // أبلغ المتبقي أن الطرف الآخر غادر
       for (const peer of peers) {
         if (peer.readyState === WebSocket.OPEN) {
           peer.send(JSON.stringify({ type: 'peer-left' }));
@@ -103,7 +100,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-// Heartbeat لمنع اتصالات ميتة
 const interval = setInterval(() => {
   for (const ws of wss.clients) {
     if (!ws.isAlive) {
