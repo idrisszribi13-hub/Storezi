@@ -19,16 +19,23 @@ wss.on('connection', (ws) => {
         if (!rooms.has(msg.roomId)) rooms.set(msg.roomId, new Set());
         const peers = rooms.get(msg.roomId);
 
+        // Clean up dead sockets first
+        for (const peer of peers) {
+          if (peer.readyState !== WebSocket.OPEN) {
+            peers.delete(peer);
+          }
+        }
+
         if (peers.size >= 2) {
           ws.send(JSON.stringify({ type: 'room-full' }));
           ws.close();
           return;
         }
 
-        ws.peerId = peers.size; // 0 for first peer, 1 for second peer
+        ws.peerId = peers.size; // 0 or 1
         ws.send(JSON.stringify({ type: 'welcome', peerId: ws.peerId }));
 
-        // Notify existing peers that a new peer joined
+        // Notify existing peers
         for (const peer of peers) {
           if (peer.readyState === WebSocket.OPEN) {
             peer.send(JSON.stringify({ type: 'peer-joined' }));
@@ -80,6 +87,11 @@ wss.on('close', () => {
 function broadcastRoomStatus(roomId) {
   const peers = rooms.get(roomId);
   if (!peers) return;
+  for (const peer of peers) {
+    if (peer.readyState !== WebSocket.OPEN) {
+      peers.delete(peer);
+    }
+  }
   const count = peers.size;
   const payload = JSON.stringify({ type: 'room-status', peerCount: count });
   for (const peer of peers) {
