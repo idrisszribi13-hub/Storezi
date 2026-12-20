@@ -19,6 +19,12 @@ wss.on('connection', (ws) => {
         if (!rooms.has(msg.roomId)) rooms.set(msg.roomId, new Set());
         const peers = rooms.get(msg.roomId);
 
+        if (peers.size >= 2) {
+          ws.send(JSON.stringify({ type: 'room-full' }));
+          ws.close();
+          return;
+        }
+
         // Notify existing peers that a new peer joined
         for (const peer of peers) {
           if (peer.readyState === WebSocket.OPEN) {
@@ -53,7 +59,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-// Heartbeat interval to keep Render free tier alive
 const interval = setInterval(() => {
   for (const ws of wss.clients) {
     if (!ws.isAlive) {
