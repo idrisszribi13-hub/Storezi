@@ -821,6 +821,86 @@
                 </div>
             </div>
 
+            <!-- 14. شاشة مراقبة وتثبيت التعليقات -->
+            <div id="sec-comments" class="tab-sec d-none">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3 class="fw-bold"><i class="fa-solid fa-comments text-success me-2"></i> مراقبة وتثبيت تعليقات المباريات</h3>
+                    <button class="btn btn-sm btn-success fw-bold" onclick="loadCommentsModeration()"><i class="fa-solid fa-rotate me-1"></i> تحديث التعليقات</button>
+                </div>
+                <div class="card card-custom p-4 mb-4">
+                    <h5 class="fw-bold mb-3"><i class="fa-solid fa-bullhorn text-warning me-2"></i> تثبيت إعلان مطور في الشات</h5>
+                    <div class="row g-2">
+                        <div class="col-md-3">
+                            <input type="number" class="form-control" id="pin-match-id" placeholder="رقم المباراة (Match ID)...">
+                        </div>
+                        <div class="col-md-7">
+                            <input type="text" class="form-control" id="pin-announce-text" placeholder="نص إعلان المطور الرسمي (مثال: ترحيب بالجمهور)...">
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-warning w-100 fw-bold" onclick="pinDeveloperAnnouncement()"><i class="fa-solid fa-thumbtack me-1"></i> تثبيت الإعلان</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card card-custom p-4">
+                    <h5 class="fw-bold mb-3"><i class="fa-solid fa-list me-2"></i> أحدث تعليقات المستخدمين الحية</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>المستخدم</th>
+                                    <th>رقم المباراة</th>
+                                    <th>نص التعليق</th>
+                                    <th>الوقت</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comments-moderation-list">
+                                <tr><td colspan="5" class="text-center text-muted">اضغط تحديث لجلب التعليقات</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 15. شاشة استيراد قنوات M3U -->
+            <div id="sec-m3u" class="tab-sec d-none">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3 class="fw-bold"><i class="fa-solid fa-file-import text-info me-2"></i> استيراد قنوات IPTV عبر ملف M3U</h3>
+                </div>
+                <div class="card card-custom p-4 mb-4">
+                    <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-code me-2"></i> محرر واستيراد محتوى ملف الـ M3U</h5>
+                    <p class="text-muted small">قم بفتح ملف `.m3u` أو `.m3u8` ولصق محتواه النصي هنا، وسيقوم النظام بتفكيك القنوات والشعارات والتصنيفات وإضافتها دفعة واحدة تلقائياً إلى Firestore.</p>
+                    <div class="mb-3">
+                        <textarea class="form-control font-monospace" id="m3u-raw-content" rows="12" placeholder="#EXTM3U&#10;#EXTINF:-1 tvg-name=&quot;beIN Sports 1&quot; tvg-logo=&quot;https://...&quot; group-title=&quot;beIN Sports&quot;,beIN Sports 1 HD&#10;http://server.com:8080/live/user/pass/1234.m3u8"></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-info text-white fw-bold px-4" onclick="parseAndImportM3U()">
+                            <i class="fa-solid fa-file-export me-2"></i> استخراج وإضافة القنوات فورياً
+                        </button>
+                        <button class="btn btn-outline-secondary fw-bold" onclick="document.getElementById('m3u-raw-content').value=''">
+                            مسح النص
+                        </button>
+                    </div>
+                </div>
+                <div id="m3u-import-results" class="card card-custom p-4 d-none">
+                    <h5 class="fw-bold mb-3 text-success"><i class="fa-solid fa-circle-check me-2"></i> نتائج الاستخراج والإضافة</h5>
+                    <div id="m3u-summary-text" class="fw-bold mb-2"></div>
+                    <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                        <table class="table table-sm table-striped">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>اسم القناة</th>
+                                    <th>التصنيف</th>
+                                    <th>رابط البث</th>
+                                </tr>
+                            </thead>
+                            <tbody id="m3u-parsed-channels-list"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </main>
     </div>
 </div>
@@ -877,6 +957,7 @@
         document.getElementById('sec-' + tab).classList.remove('d-none');
         document.getElementById('tab-' + tab + '-btn').classList.add('active');
 
+        if (tab === 'comments') loadCommentsModeration();
         if (tab === 'users') loadUsers();
         if (tab === 'reports') loadReports();
         if (tab === 'control') loadMaintenanceSettings();
@@ -1115,14 +1196,165 @@
 
     function applyNotifTemplate(type) {
         if (type === 'goal') {
-            document.getElementById('notif-title').value = '⚽ هدف حاسم في المباراة!';
-            document.getElementById('notif-body').value = 'تابع تفاصيل ولحظات اللقاء الحماسية الآن مباشرة في تطبيق Zi Stream.';
+            document.getElementById('notif-title').value = '⚽ هدف جديد في المباراة!';
+            document.getElementById('notif-body').value = 'تم تسجيل هدف جديد في المباراة الآن، اضغط لمشاهدة الإعادة وتفقد التجميع!';
+        } else if (type === 'kickoff') {
+            document.getElementById('notif-title').value = '🔴 انطلق البث المباشر الآن!';
+            document.getElementById('notif-body').value = 'بدأت المباراة حية الآن، اضغط لمشاهدة البث المباشر بجودة عالية بدون تقطيع!';
+        } else if (type === 'lineup') {
+            document.getElementById('notif-title').value = '🚨 التشكيلة الرسمية متوفرة!';
+            document.getElementById('notif-body').value = 'تم إعلان تشكيلة الفريقين الرسمية وتكتيك الملعب، تفقد التشكيلة الآن!';
         } else if (type === 'update') {
             document.getElementById('notif-title').value = '🚀 تحديث جديد متوفر!';
             document.getElementById('notif-body').value = 'قم بتحديث التطبيق الآن للاستمتاع بأحدث الميزات وتحسينات الأداء.';
         } else if (type === 'maint') {
             document.getElementById('notif-title').value = '🛠️ إشعار صيانة دورية';
             document.getElementById('notif-body').value = 'التطبيق قيد الصيانة المؤقتة لتطوير السيرفرات وسيعود للعمل بأفضل سرعة قريباً.';
+        }
+    }
+
+    async function loadCommentsModeration() {
+        if (!db) return;
+        const tbody = document.getElementById('comments-moderation-list');
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">جاري جلب أحدث التعليقات...</td></tr>';
+        try {
+            const snap = await db.collection('match_comments').orderBy('timestamp', 'desc').limit(50).get();
+            if (snap.empty) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد تعليقات متاحة حالياً</td></tr>';
+                return;
+            }
+            let html = '';
+            snap.forEach(doc => {
+                const d = doc.data();
+                const timeStr = d.timestamp ? (d.timestamp.toDate ? d.timestamp.toDate().toLocaleTimeString() : new Date(d.timestamp).toLocaleTimeString()) : '-';
+                html += `
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                ${d.user_avatar ? `<img src="${d.user_avatar}" class="rounded-circle me-2" style="width:28px;height:28px;">` : '<i class="fa-solid fa-user me-2"></i>'}
+                                <strong>${d.user_name || 'مشجع'}</strong>
+                            </div>
+                        </td>
+                        <td><span class="badge bg-secondary">${d.match_id || '-'}</span></td>
+                        <td>${d.text || (d.gif_url ? '[صورة GIF]' : '-')}</td>
+                        <td><small class="text-muted">${timeStr}</small></td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" onclick="deleteComment('${doc.id}')"><i class="fa-solid fa-trash"></i> حذف</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">خطأ: ' + e.message + '</td></tr>';
+        }
+    }
+
+    async function deleteComment(id) {
+        if (!confirm('هل أنت تأكد من رغبتك في حذف هذا التعليق؟')) return;
+        try {
+            await db.collection('match_comments').doc(id).delete();
+            showAlert('تم حذف التعليق بنجاح!', 'success');
+            loadCommentsModeration();
+        } catch (e) {
+            showAlert('فشل الحذف: ' + e.message, 'danger');
+        }
+    }
+
+    async function pinDeveloperAnnouncement() {
+        const matchId = parseInt(document.getElementById('pin-match-id').value);
+        const text = document.getElementById('pin-announce-text').value.trim();
+        if (!matchId || !text) {
+            alert('يرجى إدخال رقم المباراة ونص الإعلان!');
+            return;
+        }
+        try {
+            await db.collection('match_comments').add({
+                match_id: matchId,
+                user_id: 'dev_admin',
+                user_name: 'Zi Stream',
+                user_avatar: '',
+                text: text,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                likes: 0,
+                dislikes: 0,
+                liked_user_ids: [],
+                disliked_user_ids: [],
+                is_system_event: true,
+                event_type: 'announcement',
+                event_title: 'إعلان مطور Zi Stream 📌',
+                event_extra: text,
+                event_minute: 0
+            });
+            showAlert('تم تثبيت إعلان المطور بنجاح في شات المباراة!', 'success');
+            document.getElementById('pin-announce-text').value = '';
+        } catch (e) {
+            showAlert('فشل التثبيت: ' + e.message, 'danger');
+        }
+    }
+
+    async function parseAndImportM3U() {
+        const raw = document.getElementById('m3u-raw-content').value.trim();
+        if (!raw) {
+            alert('الرجاء لصق محتوى ملف الـ M3U أولاً!');
+            return;
+        }
+
+        const lines = raw.split('\n');
+        const channels = [];
+        let currentTitle = '';
+        let currentLogo = '';
+        let currentGroup = 'beIN Sports';
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (line.startsWith('#EXTINF')) {
+                const logoMatch = line.match(/tvg-logo="([^"]+)"/);
+                const groupMatch = line.match(/group-title="([^"]+)"/);
+                const titleMatch = line.split(',');
+
+                currentLogo = logoMatch ? logoMatch[1] : '';
+                currentGroup = groupMatch ? groupMatch[1] : 'عام';
+                currentTitle = titleMatch.length > 1 ? titleMatch[titleMatch.length - 1].trim() : 'قناة IPTV';
+            } else if (line.startsWith('http://') || line.startsWith('https://')) {
+                channels.push({
+                    name: currentTitle,
+                    logo_url: currentLogo,
+                    category: currentGroup,
+                    stream_url: line,
+                    quality: 'HD',
+                    is_active: true
+                });
+                currentTitle = '';
+                currentLogo = '';
+            }
+        }
+
+        if (channels.length === 0) {
+            alert('لم يتم العثور على أية قنوات صالحة في كود الـ M3U!');
+            return;
+        }
+
+        if (!confirm(`تم استخراج ${channels.length} قناة بنجاح. هل تريد إضافتها دفعة واحدة لـ Firestore؟`)) return;
+
+        try {
+            let count = 0;
+            for (const ch of channels) {
+                await db.collection('iptv_channels').add(ch);
+                count++;
+            }
+            showAlert(`تمت إضافة ${count} قناة IPTV بنجاح لقاعدة البيانات!`, 'success');
+            document.getElementById('m3u-import-results').classList.remove('d-none');
+            document.getElementById('m3u-summary-text').innerText = `تم استيراد ${count} قناة بنجاح.`;
+
+            let tbody = '';
+            channels.slice(0, 15).forEach((c, idx) => {
+                tbody += `<tr><td>${idx+1}</td><td>${c.name}</td><td>${c.category}</td><td class="text-truncate" style="max-width:200px;">${c.stream_url}</td></tr>`;
+            });
+            document.getElementById('m3u-parsed-channels-list').innerHTML = tbody;
+        } catch (e) {
+            showAlert('حدث خطأ أثناء الإضافة: ' + e.message, 'danger');
         }
     }
 
