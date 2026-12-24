@@ -538,6 +538,49 @@
             <div id="sec-live-matches" class="tab-sec d-none">
                 <h3 class="fw-bold mb-4"><i class="fa-solid fa-play text-warning me-2"></i> إدارة روابط المباريات المباشرة (Live Stream Links)</h3>
 
+                <!-- 🎬 مولد ومدمج روابط HLS (Master Playlist Generator) -->
+                <div class="card card-custom p-4 mb-4">
+                    <h5 class="fw-bold mb-2 text-warning">
+                        <i class="fa-solid fa-wand-magic-sparkles me-2"></i> مولد ومدمج روابط HLS المباشرة (HLS Master Playlist Generator)
+                    </h5>
+                    <p class="text-muted small mb-3">
+                        إذا كان البث المباشر يفصل مسار الصوت عن مسار الفيديو، أدخل رابط الفيديو ورابط الصوت وسيقوم المولد بدمجهما تلقائياً في ملف <code>Master Playlist (.m3u8)</code> موحد يمكنك نسخه أو تحميله كملف <code>master.m3u8</code>.
+                    </p>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold small">رابط مسار الفيديو (.m3u8)</label>
+                            <input type="url" class="form-control" id="hls-video-url" placeholder="https://.../video.m3u8">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold small">رابط مسار الصوت العربي (.m3u8)</label>
+                            <input type="url" class="form-control" id="hls-audio-url" placeholder="https://.../audio.m3u8">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold small">الجودة (Bandwidth)</label>
+                            <select class="form-select" id="hls-quality">
+                                <option value="1750000">720p (1.75 Mbps)</option>
+                                <option value="3500000">1080p (3.5 Mbps)</option>
+                                <option value="800000">480p (800 Kbps)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex gap-2">
+                        <button type="button" class="btn btn-warning text-dark fw-bold" onclick="generateHlsMasterPlaylist()">
+                            <i class="fa-solid fa-code me-1"></i> توليد كود Master Playlist (.m3u8)
+                        </button>
+                        <button type="button" class="btn btn-outline-dark fw-bold d-none" id="btn-copy-hls" onclick="copyHlsCode()">
+                            <i class="fa-solid fa-copy me-1"></i> نسخ الكود 📋
+                        </button>
+                        <button type="button" class="btn btn-outline-success fw-bold d-none" id="btn-download-hls" onclick="downloadHlsFile()">
+                            <i class="fa-solid fa-download me-1"></i> تحميل master.m3u8 💾
+                        </button>
+                    </div>
+                    <div class="mt-3 d-none" id="hls-output-box">
+                        <label class="form-label fw-semibold small text-primary">الكود المولد جاهز (master.m3u8):</label>
+                        <textarea class="form-control font-monospace text-dark bg-light" id="hls-generated-code" rows="6" readonly></textarea>
+                    </div>
+                </div>
+
                 <div class="row mb-4">
                     <div class="col-lg-5 mb-3">
                         <div class="card card-custom p-4">
@@ -2161,6 +2204,59 @@
         } catch (e) {
             showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
         }
+    }
+
+    function generateHlsMasterPlaylist() {
+        const videoUrl = document.getElementById('hls-video-url').value.trim();
+        const audioUrl = document.getElementById('hls-audio-url').value.trim();
+        const bandwidth = document.getElementById('hls-quality').value || '1750000';
+
+        if (!videoUrl) {
+            alert('الرجاء إدخال رابط مسار الفيديو (.m3u8) أولاً!');
+            return;
+        }
+
+        let code = `#EXTM3U\n#EXT-X-VERSION:6\n\n`;
+
+        if (audioUrl) {
+            code += `# ربط مسار الصوت العربي\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-group",NAME="Arabic",DEFAULT=YES,AUTOSELECT=YES,URI="${audioUrl}"\n\n`;
+            code += `# ربط مسار الفيديو بمجموعة الصوت أعلاه\n#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},CODECS="avc1.640028,mp4a.40.2",AUDIO="audio-group"\n${videoUrl}\n`;
+        } else {
+            code += `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},CODECS="avc1.640028,mp4a.40.2"\n${videoUrl}\n`;
+        }
+
+        document.getElementById('hls-generated-code').value = code;
+        document.getElementById('hls-output-box').classList.remove('d-none');
+        document.getElementById('btn-copy-hls').classList.remove('d-none');
+        document.getElementById('btn-download-hls').classList.remove('d-none');
+
+        if (document.getElementById('live-stream-url')) {
+            document.getElementById('live-stream-url').value = videoUrl;
+        }
+
+        showAlert('تم توليد كود Master Playlist (.m3u8) بنجاح!', 'success');
+    }
+
+    function copyHlsCode() {
+        const code = document.getElementById('hls-generated-code').value;
+        if (!code) return;
+        navigator.clipboard.writeText(code).then(() => {
+            showAlert('تم نسخ كود الـ Master Playlist إلى الحافظة بنجاح 📋', 'success');
+        });
+    }
+
+    function downloadHlsFile() {
+        const code = document.getElementById('hls-generated-code').value;
+        if (!code) return;
+        const blob = new Blob([code], { type: 'application/x-mpegURL' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'master.m3u8';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
 
     // 14. تحميل توقعات المباريات (Predict & Win)
