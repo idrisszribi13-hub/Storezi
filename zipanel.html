@@ -564,9 +564,15 @@
                             </select>
                         </div>
                     </div>
-                    <div class="mt-3 d-flex gap-2">
+                    <div class="mt-3 d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-warning text-dark fw-bold" onclick="generateHlsMasterPlaylist()">
                             <i class="fa-solid fa-code me-1"></i> توليد كود Master Playlist (.m3u8)
+                        </button>
+                        <button type="button" class="btn btn-primary fw-bold d-none" id="btn-save-hls-iptv" onclick="saveHlsToIptvChannels()">
+                            <i class="fa-solid fa-tv me-1"></i> حفظ للقنوات (IPTV) 🚀
+                        </button>
+                        <button type="button" class="btn btn-success fw-bold d-none" id="btn-save-hls-stream" onclick="saveHlsToLiveStreams()">
+                            <i class="fa-solid fa-play me-1"></i> حفظ للمباريات المباشرة ⚽
                         </button>
                         <button type="button" class="btn btn-outline-dark fw-bold d-none" id="btn-copy-hls" onclick="copyHlsCode()">
                             <i class="fa-solid fa-copy me-1"></i> نسخ الكود 📋
@@ -2229,6 +2235,8 @@
         document.getElementById('hls-output-box').classList.remove('d-none');
         document.getElementById('btn-copy-hls').classList.remove('d-none');
         document.getElementById('btn-download-hls').classList.remove('d-none');
+        if (document.getElementById('btn-save-hls-iptv')) document.getElementById('btn-save-hls-iptv').classList.remove('d-none');
+        if (document.getElementById('btn-save-hls-stream')) document.getElementById('btn-save-hls-stream').classList.remove('d-none');
 
         if (document.getElementById('live-stream-url')) {
             document.getElementById('live-stream-url').value = videoUrl;
@@ -2257,6 +2265,62 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+    }
+
+    async function saveHlsToIptvChannels() {
+        const code = document.getElementById('hls-generated-code').value;
+        if (!code) {
+            alert('قم بتوليد كود الـ Master Playlist أولاً!');
+            return;
+        }
+
+        const name = prompt('أدخل اسم القناة (مثال: MBC 1 HD أو beIN Sports 1):');
+        if (!name || !name.trim()) return;
+
+        const category = prompt('أدخل التصنيف (مثال: beIN Sports / SSC Sports / عام):', 'beIN Sports') || 'عام';
+        const dataUri = 'data:application/x-mpegURL;base64,' + btoa(unescape(encodeURIComponent(code)));
+
+        try {
+            await db.collection('iptv_channels').add({
+                name: name.trim(),
+                stream_url: dataUri,
+                category: category.trim(),
+                quality: 'HD',
+                is_active: true,
+                created_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            showAlert(`تم إضافة القناة "${name}" بنجاح مع كود الصوت والفيديو المدمج لـ Firestore!`, 'success');
+            if (typeof loadIPTVChannels === 'function') loadIPTVChannels();
+        } catch (e) {
+            showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
+        }
+    }
+
+    async function saveHlsToLiveStreams() {
+        const code = document.getElementById('hls-generated-code').value;
+        if (!code) {
+            alert('قم بتوليد كود الـ Master Playlist أولاً!');
+            return;
+        }
+
+        const teamName = prompt('أدخل اسم الفريق أو المباراة (مثال: Real Madrid أو Chelsea):');
+        if (!teamName || !teamName.trim()) return;
+
+        const dataUri = 'data:application/x-mpegURL;base64,' + btoa(unescape(encodeURIComponent(code)));
+
+        try {
+            await db.collection('live_streams').add({
+                team_name: teamName.trim(),
+                stream_url: dataUri,
+                match_by_team: true,
+                is_active: true,
+                created_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            showAlert(`تم إضافة رابط البث المدمج للمباراة "${teamName}" بنجاح لـ Firestore!`, 'success');
+            if (typeof loadLiveStreams === 'function') loadLiveStreams();
+        } catch (e) {
+            showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
+        }
     }
 
     // 14. تحميل توقعات المباريات (Predict & Win)
