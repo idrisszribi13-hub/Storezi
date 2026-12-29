@@ -75,6 +75,7 @@ export default function Admin() {
   const [orderSearch, setOrderSearch] = useState('')
   const [orderStatusFilter, setOrderStatusFilter] = useState('all')
   const [settingsForm, setSettingsForm] = useState({})
+  const [uploadingHero, setUploadingHero] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -157,6 +158,48 @@ export default function Admin() {
 
   async function logout() {
     await supabase.auth.signOut()
+  }
+
+  // ---------- HERO IMAGE UPLOAD ----------
+  async function handleHeroUpload(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      return alert('Veuillez choisir une image valide (JPG, PNG, WEBP).')
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      return alert('Image trop lourde (max 3 Mo). Compressez-la avant de l’envoyer.')
+    }
+
+    setUploadingHero(true)
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+    const fileName = `hero-${Date.now()}.${ext}`
+
+    const { error: uploadError } = await supabase.storage
+      .from('site-assets')
+      .upload(fileName, file, { upsert: true, cacheControl: '3600' })
+
+    if (uploadError) {
+      setUploadingHero(false)
+      return alert('Erreur upload : ' + uploadError.message)
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('site-assets')
+      .getPublicUrl(fileName)
+
+    const publicUrl = publicData.publicUrl
+
+    const { error: dbError } = await supabase
+      .from('settings')
+      .upsert({ key: 'hero_image_url', value: publicUrl }, { onConflict: 'key' })
+
+    setUploadingHero(false)
+    if (dbError) return alert('Erreur sauvegarde : ' + dbError.message)
+
+    updateSetting('hero_image_url', publicUrl)
+    alert('✅ Image de fond mise à jour avec succès !')
+    loadAll()
   }
 
   // ---------- SCHEDULE ----------
@@ -940,6 +983,42 @@ export default function Admin() {
                   onChange={(e) => updateSetting('notice_banner', e.target.value)}
                 />
               </div>
+
+              {/* ✅ NOUVEAU : Image de fond (Hero) */}
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>🖼️ Image de fond (Hero) — URL ou Upload</label>
+                <input
+                  value={settingsForm.hero_image_url || ''}
+                  onChange={(e) => updateSetting('hero_image_url', e.target.value)}
+                  placeholder="https://..."
+                />
+                <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleHeroUpload}
+                    disabled={uploadingHero}
+                    style={{ maxWidth: 300, padding: 6, background: '#fff' }}
+                  />
+                  {uploadingHero && <span className="small muted">Téléversement en cours...</span>}
+                </div>
+                {settingsForm.hero_image_url && (
+                  <div style={{ marginTop: 12 }}>
+                    <img
+                      src={settingsForm.hero_image_url}
+                      alt="Aperçu fond"
+                      style={{
+                        width: '100%',
+                        maxHeight: 180,
+                        objectFit: 'cover',
+                        borderRadius: 12,
+                        border: '1px solid #e2e8f0'
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
               <div className="field" style={{ gridColumn: '1 / -1' }}>
                 <label>Titre principal (Hero)</label>
                 <input
