@@ -5,45 +5,35 @@ import { generateTripManifestPdf, generateFilteredOrdersManifestPdf } from '../l
 import { sendStatusNotification, waLink } from '../lib/notifications'
 
 const STATUS_OPTIONS = [
-  { value: 'pending', label: 'En attente' },
-  { value: 'confirmed', label: 'Confirmée' },
-  { value: 'picked_up', label: 'Ramassée' },
-  { value: 'in_transit', label: 'En transit' },
-  { value: 'delivered', label: 'Livrée' },
-  { value: 'cancelled', label: 'Annulée' }
+  { value: 'pending', labelKey: 'status_pending' },
+  { value: 'confirmed', labelKey: 'status_confirmed' },
+  { value: 'picked_up', labelKey: 'status_picked_up' },
+  { value: 'in_transit', labelKey: 'status_in_transit' },
+  { value: 'delivered', labelKey: 'status_delivered' },
+  { value: 'cancelled', labelKey: 'status_cancelled' }
 ]
 
 const TRIP_STATUS_OPTIONS = [
-  { value: 'scheduled', label: 'Programmé' },
-  { value: 'loading', label: 'Chargement' },
-  { value: 'departed', label: 'En route' },
-  { value: 'arrived', label: 'Arrivé' },
-  { value: 'completed', label: 'Terminé' },
-  { value: 'cancelled', label: 'Annulé' }
+  { value: 'scheduled', labelKey: 'trips_status_scheduled' },
+  { value: 'loading', labelKey: 'trips_status_loading' },
+  { value: 'departed', labelKey: 'trips_status_departed' },
+  { value: 'arrived', labelKey: 'trips_status_arrived' },
+  { value: 'completed', labelKey: 'trips_status_completed' },
+  { value: 'cancelled', labelKey: 'trips_status_cancelled' }
 ]
 
 const TABS = [
-  { id: 'overview', label: 'Vue d’ensemble', icon: '📊' },
-  { id: 'schedule', label: 'Planning ramassage', icon: '📅' },
-  { id: 'trips', label: 'Voyages & capacité', icon: '🚚' },
-  { id: 'tariffs', label: 'Tarifs', icon: '💰' },
-  { id: 'orders', label: 'Commandes', icon: '📦' },
-  { id: 'messages', label: 'Messages', icon: '✉️' },
-  { id: 'settings', label: 'Paramètres', icon: '⚙️' }
+  { id: 'overview', labelKey: 'admin_tab_overview', icon: '📊' },
+  { id: 'schedule', labelKey: 'admin_tab_schedule', icon: '📅' },
+  { id: 'trips', labelKey: 'admin_tab_trips', icon: '🚚' },
+  { id: 'tariffs', labelKey: 'admin_tab_tariffs', icon: '💰' },
+  { id: 'orders', labelKey: 'admin_tab_orders', icon: '📦' },
+  { id: 'messages', labelKey: 'admin_tab_messages', icon: '✉️' },
+  { id: 'settings', labelKey: 'admin_tab_settings', icon: '⚙️' }
 ]
 
 const FLAGS = { Italie: '🇮🇹', France: '🇫🇷', Espagne: '🇪🇸', Belgique: '🇧🇪' }
 const flagOf = (c) => FLAGS[c] || '🌍'
-const formatDateTime = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-    : '—'
 
 const emptySchedule = {
   id: null,
@@ -83,7 +73,7 @@ const emptyTrip = {
 }
 
 export default function Admin() {
-  const { lang, setLang } = useI18n()
+  const { lang, setLang, t } = useI18n()
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [email, setEmail] = useState('')
@@ -117,6 +107,18 @@ export default function Admin() {
   const [notifyingId, setNotifyingId] = useState(null)
   const [lastNotify, setLastNotify] = useState(null)
 
+  const formatDateTime = (iso) => {
+    if (!iso) return '—'
+    const locale = lang === 'ar' ? 'ar-TN' : lang === 'it' ? 'it-IT' : 'fr-FR'
+    return new Date(iso).toLocaleString(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
@@ -133,7 +135,7 @@ export default function Admin() {
     setAccessError('')
     const { data: adminFlag, error: adminError } = await supabase.rpc('is_admin')
     if (adminError || !adminFlag) {
-      setAccessError("Accès refusé : votre compte n'est pas dans la table admins.")
+      setAccessError(t('admin_access_denied'))
       setLoadingData(false)
       return
     }
@@ -149,7 +151,7 @@ export default function Admin() {
     const firstError = [ordersRes, messagesRes, scheduleRes, tariffsRes, tripsRes, notificationsRes, settingsRes]
       .map((r) => r.error)
       .find(Boolean)
-    if (firstError) setAccessError('Erreur de chargement : ' + firstError.message)
+    if (firstError) setAccessError(t('admin_load_error') + firstError.message)
     setData({
       orders: ordersRes.data || [],
       messages: messagesRes.data || [],
@@ -160,7 +162,7 @@ export default function Admin() {
       settings: Object.fromEntries((settingsRes.data || []).map((x) => [x.key, x.value]))
     })
     setLoadingData(false)
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (session) loadAll()
@@ -194,7 +196,7 @@ export default function Admin() {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     setLoginLoading(false)
     if (error) {
-      setLoginError(error.message === 'Invalid login credentials' ? 'Email ou mot de passe incorrect.' : error.message)
+      setLoginError(error.message === 'Invalid login credentials' ? t('admin_login_error') : error.message)
     }
   }
 
@@ -202,7 +204,6 @@ export default function Admin() {
     await supabase.auth.signOut()
   }
 
-  // ---------- HERO IMAGE UPLOAD ----------
   async function handleHeroUpload(e) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -231,7 +232,7 @@ export default function Admin() {
     loadAll()
   }
 
-  // ---------- SCHEDULE ----------
+  // SCHEDULE
   function editSchedule(item) {
     setScheduleForm({
       id: item.id,
@@ -272,7 +273,7 @@ export default function Admin() {
     loadAll()
   }
   async function deleteSchedule(id) {
-    if (!confirm('Supprimer ce ramassage ?')) return
+    if (!confirm(t('admin_confirm_delete_schedule'))) return
     const { error } = await supabase.from('schedule').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
@@ -283,7 +284,7 @@ export default function Admin() {
     else loadAll()
   }
 
-  // ---------- TRIPS ----------
+  // TRIPS
   function editTrip(item) {
     setTripForm({
       id: item.id,
@@ -336,7 +337,7 @@ export default function Admin() {
     loadAll()
   }
   async function deleteTrip(id) {
-    if (!confirm('Supprimer ce voyage ? Les commandes liées seront détachées.')) return
+    if (!confirm(t('admin_confirm_delete_trip'))) return
     const { error } = await supabase.from('trips').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
@@ -368,7 +369,7 @@ export default function Admin() {
     generateTripManifestPdf({ trip, orders, settings: data.settings })
   }
 
-  // ---------- TARIFFS ----------
+  // TARIFFS
   function editTariff(item) {
     setTariffForm({
       id: item.id,
@@ -405,7 +406,7 @@ export default function Admin() {
     loadAll()
   }
   async function deleteTariff(id) {
-    if (!confirm('Supprimer ce tarif ?')) return
+    if (!confirm(t('admin_confirm_delete_tariff'))) return
     const { error } = await supabase.from('tariffs').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
@@ -416,7 +417,7 @@ export default function Admin() {
     else loadAll()
   }
 
-  // ---------- ORDERS ----------
+  // ORDERS
   async function handleStatusChange(order, newStatus) {
     const { error } = await supabase.from('orders').update({ status: newStatus }).eq('id', order.id)
     if (error) return alert(error.message)
@@ -445,7 +446,7 @@ export default function Admin() {
   }
 
   async function deleteOrder(id) {
-    if (!confirm('Supprimer cette commande ?')) return
+    if (!confirm(t('admin_confirm_delete_order'))) return
     const { error } = await supabase.from('orders').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
@@ -469,20 +470,20 @@ export default function Admin() {
     generateFilteredOrdersManifestPdf({ orders: filteredOrders, settings: data.settings })
   }
 
-  // ---------- MESSAGES ----------
+  // MESSAGES
   async function toggleMessageRead(m) {
     const { error } = await supabase.from('messages').update({ read: !m.read }).eq('id', m.id)
     if (error) alert(error.message)
     else loadAll()
   }
   async function deleteMessage(id) {
-    if (!confirm('Supprimer ce message ?')) return
+    if (!confirm(t('admin_confirm_delete_message'))) return
     const { error } = await supabase.from('messages').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
   }
 
-  // ---------- SETTINGS ----------
+  // SETTINGS
   async function saveSettings(e) {
     e.preventDefault()
     const rows = Object.entries(settingsForm).map(([key, value]) => ({
@@ -491,7 +492,7 @@ export default function Admin() {
     }))
     const { error } = await supabase.from('settings').upsert(rows, { onConflict: 'key' })
     if (error) return alert('Erreur : ' + error.message)
-    alert('Paramètres enregistrés ✅')
+    alert(t('admin_settings_saved'))
     loadAll()
   }
   function updateSetting(key, value) {
@@ -500,11 +501,9 @@ export default function Admin() {
 
   const pendingOrders = data.orders.filter((o) => o.status === 'pending').length
   const unreadMessages = data.messages.filter((m) => !m.read).length
-  const activeSchedule = data.schedule.filter((s) => s.active).length
   const activeTrips = data.trips.filter((tr) => tr.active).length
-  const totalWeight = data.orders.reduce((sum, o) => sum + Number(o.weight_kg || 0), 0)
 
-  if (authLoading) return <div className="loading-screen">Chargement...</div>
+  if (authLoading) return <div className="loading-screen">{t('admin_loading')}</div>
 
   if (!session) {
     return (
@@ -513,24 +512,24 @@ export default function Admin() {
           <div className="logo login-logo">
             SUB<span>WAY</span>
           </div>
-          <h2>Espace administrateur</h2>
-          <p className="muted">Connectez-vous avec votre compte admin Supabase.</p>
+          <h2>{t('admin_login_title')}</h2>
+          <p className="muted">{t('admin_login_sub')}</p>
           <form onSubmit={handleLogin}>
             <div className="field">
-              <label>Email</label>
+              <label>{t('admin_email')}</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="field">
-              <label>Mot de passe</label>
+              <label>{t('admin_password')}</label>
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
             {loginError && <div className="alert-error">⚠️ {loginError}</div>}
             <button className="btn btn-primary btn-block" type="submit" disabled={loginLoading}>
-              {loginLoading ? 'Connexion...' : '🔐 Se connecter'}
+              {loginLoading ? t('admin_logging_in') : t('admin_login_btn')}
             </button>
           </form>
           <a href="/" className="login-back">
-            ← Retour au site
+            {t('admin_back_site')}
           </a>
         </div>
       </div>
@@ -541,12 +540,12 @@ export default function Admin() {
     <div className="admin-layout">
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          SUB<span>WAY</span> Admin
+          SUB<span>WAY</span> {t('admin_brand')}
         </div>
         <nav>
           {TABS.map((tb) => (
             <button key={tb.id} className={tab === tb.id ? 'active' : ''} onClick={() => setTab(tb.id)}>
-              <span>{tb.icon}</span> {tb.label}
+              <span>{tb.icon}</span> {t(tb.labelKey)}
             </button>
           ))}
         </nav>
@@ -560,19 +559,19 @@ export default function Admin() {
             ))}
           </div>
           <a href="/" className="btn btn-sm btn-outline-dark">
-            🌐 Voir le site
+            {t('admin_view_site')}
           </a>
           <button className="btn btn-sm btn-danger" onClick={logout}>
-            Déconnexion
+            {t('admin_logout')}
           </button>
         </div>
       </aside>
 
       <main className="admin-main">
         <header className="admin-header">
-          <h1>{TABS.find((tb) => tb.id === tab)?.label}</h1>
+          <h1>{t(TABS.find((tb) => tb.id === tab)?.labelKey || 'admin_tab_overview')}</h1>
           <button className="btn btn-outline-dark btn-sm" onClick={loadAll} disabled={loadingData}>
-            {loadingData ? 'Chargement...' : '🔄 Actualiser'}
+            {loadingData ? t('admin_loading_data') : t('admin_refresh')}
           </button>
         </header>
 
@@ -582,14 +581,12 @@ export default function Admin() {
           <div className="notify-banner">
             <div>
               <strong>🔔 Notification ({lastNotify.order.tracking_code}) :</strong>{' '}
-              {lastNotify.edgeOk
-                ? 'Envoyée via Edge Function ✅'
-                : 'Edge Function indisponible — utilisez WhatsApp :'}
+              {lastNotify.edgeOk ? t('admin_notify_sent') : t('admin_notify_edge_down')}
               <div className="small muted">{lastNotify.message}</div>
             </div>
             <div className="notify-actions">
               <a className="btn btn-sm btn-wa" href={lastNotify.waUrl} target="_blank" rel="noreferrer">
-                💬 Ouvrir WhatsApp
+                {t('admin_notify_open_wa')}
               </a>
               <button className="btn btn-sm btn-outline-dark" onClick={() => setLastNotify(null)}>
                 ✕
@@ -604,49 +601,49 @@ export default function Admin() {
               <div className="stat-card">
                 <div>
                   <strong>{data.orders.length}</strong>
-                  <span>Commandes</span>
+                  <span>{t('admin_orders_count')}</span>
                 </div>
                 <span>📦</span>
               </div>
               <div className="stat-card">
                 <div>
                   <strong>{pendingOrders}</strong>
-                  <span>En attente</span>
+                  <span>{t('admin_pending')}</span>
                 </div>
                 <span>🕒</span>
               </div>
               <div className="stat-card">
                 <div>
                   <strong>{activeTrips}</strong>
-                  <span>Voyages actifs</span>
+                  <span>{t('admin_active_trips')}</span>
                 </div>
                 <span>🚚</span>
               </div>
               <div className="stat-card">
                 <div>
                   <strong>{unreadMessages}</strong>
-                  <span>Messages non lus</span>
+                  <span>{t('admin_unread_messages')}</span>
                 </div>
                 <span>✉️</span>
               </div>
             </div>
 
             <div className="admin-card">
-              <h3>Dernières commandes</h3>
+              <h3>{t('admin_latest_orders')}</h3>
               {data.orders.length === 0 ? (
-                <div className="empty-state">Aucune commande.</div>
+                <div className="empty-state">{t('admin_no_orders')}</div>
               ) : (
                 <div className="table-wrap">
                   <table>
                     <thead>
                       <tr>
-                        <th>Code</th>
-                        <th>Client</th>
-                        <th>Trajet</th>
-                        <th>Poids</th>
-                        <th>Prix</th>
-                        <th>Statut</th>
-                        <th>Date</th>
+                        <th>{t('admin_th_code')}</th>
+                        <th>{t('admin_th_client')}</th>
+                        <th>{t('admin_th_route')}</th>
+                        <th>{t('admin_th_weight')}</th>
+                        <th>{t('admin_th_price')}</th>
+                        <th>{t('admin_th_status')}</th>
+                        <th>{t('admin_th_date')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -662,7 +659,7 @@ export default function Admin() {
                           <td>{Number(o.estimated_price).toFixed(2)} {o.currency === 'TND' ? 'DT' : '€'}</td>
                           <td>
                             <span className={`badge badge-${o.status}`}>
-                              {STATUS_OPTIONS.find((s) => s.value === o.status)?.label || o.status}
+                              {t(STATUS_OPTIONS.find((s) => s.value === o.status)?.labelKey || o.status)}
                             </span>
                           </td>
                           <td className="small">{formatDateTime(o.created_at)}</td>
@@ -675,9 +672,9 @@ export default function Admin() {
             </div>
 
             <div className="admin-card">
-              <h3>🔔 Dernières notifications</h3>
+              <h3>{t('admin_latest_notifications')}</h3>
               {data.notifications.length === 0 ? (
-                <div className="empty-state">Aucune notification.</div>
+                <div className="empty-state">{t('admin_no_notifications')}</div>
               ) : (
                 data.notifications.slice(0, 6).map((n) => (
                   <div className="message-card" key={n.id}>
@@ -698,60 +695,60 @@ export default function Admin() {
         {tab === 'schedule' && (
           <>
             <div className="admin-card">
-              <h3>{editingScheduleId ? '✏️ Modifier le ramassage' : '➕ Ajouter un ramassage'}</h3>
+              <h3>{editingScheduleId ? t('admin_edit_schedule') : t('admin_add_schedule')}</h3>
               <form className="admin-form" onSubmit={saveSchedule}>
                 <div className="field">
-                  <label>Pays</label>
+                  <label>{t('admin_th_country')}</label>
                   <input value={scheduleForm.country} onChange={(e) => setScheduleForm({ ...scheduleForm, country: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Ville(s)</label>
+                  <label>{t('admin_th_city')}</label>
                   <input value={scheduleForm.city} onChange={(e) => setScheduleForm({ ...scheduleForm, city: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Date de ramassage</label>
+                  <label>{t('admin_pickup_date')}</label>
                   <input type="date" value={scheduleForm.pickup_date} onChange={(e) => setScheduleForm({ ...scheduleForm, pickup_date: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Date de fin</label>
+                  <label>{t('admin_end_date')}</label>
                   <input type="date" value={scheduleForm.end_date} onChange={(e) => setScheduleForm({ ...scheduleForm, end_date: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Destination</label>
+                  <label>{t('admin_th_destination')}</label>
                   <input value={scheduleForm.destination} onChange={(e) => setScheduleForm({ ...scheduleForm, destination: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Notes</label>
+                  <label>{t('admin_th_notes')}</label>
                   <input value={scheduleForm.notes} onChange={(e) => setScheduleForm({ ...scheduleForm, notes: e.target.value })} />
                 </div>
                 <div className="field field-check">
                   <label>
                     <input type="checkbox" checked={scheduleForm.active} onChange={(e) => setScheduleForm({ ...scheduleForm, active: e.target.checked })} />
-                    Actif
+                    {t('admin_active')}
                   </label>
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary btn-sm">{editingScheduleId ? 'Enregistrer' : 'Ajouter'}</button>
+                  <button type="submit" className="btn btn-primary btn-sm">{editingScheduleId ? t('admin_save') : t('admin_add')}</button>
                   {editingScheduleId && (
-                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetScheduleForm}>Annuler</button>
+                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetScheduleForm}>{t('admin_cancel')}</button>
                   )}
                 </div>
               </form>
             </div>
 
             <div className="admin-card">
-              <h3>Planning actuel ({data.schedule.length})</h3>
+              <h3>{t('admin_current_schedule')} ({data.schedule.length})</h3>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>Pays</th>
-                      <th>Ville(s)</th>
-                      <th>Destination</th>
-                      <th>Notes</th>
-                      <th>Statut</th>
-                      <th>Actions</th>
+                      <th>{t('admin_th_date')}</th>
+                      <th>{t('admin_th_country')}</th>
+                      <th>{t('admin_th_city')}</th>
+                      <th>{t('admin_th_destination')}</th>
+                      <th>{t('admin_th_notes')}</th>
+                      <th>{t('admin_th_status')}</th>
+                      <th>{t('admin_th_actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -764,7 +761,7 @@ export default function Admin() {
                         <td className="small">{item.notes || '—'}</td>
                         <td>
                           <span className={`badge ${item.active ? 'badge-green' : 'badge-gray'}`}>
-                            {item.active ? 'Actif' : 'Inactif'}
+                            {item.active ? t('admin_active') : t('admin_inactive')}
                           </span>
                         </td>
                         <td className="actions-cell">
@@ -784,88 +781,88 @@ export default function Admin() {
         {tab === 'trips' && (
           <>
             <div className="admin-card">
-              <h3>{editingTripId ? '✏️ Modifier le voyage' : '➕ Ajouter un voyage'}</h3>
+              <h3>{editingTripId ? t('admin_edit_trip') : t('admin_add_trip')}</h3>
               <form className="admin-form" onSubmit={saveTrip}>
                 <div className="field">
-                  <label>Code voyage</label>
+                  <label>{t('admin_trip_code')}</label>
                   <input value={tripForm.trip_code} onChange={(e) => setTripForm({ ...tripForm, trip_code: e.target.value })} placeholder="TRIP-IT-02" required />
                 </div>
                 <div className="field">
-                  <label>Pays</label>
+                  <label>{t('admin_th_country')}</label>
                   <input value={tripForm.country} onChange={(e) => setTripForm({ ...tripForm, country: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Ville / Port départ</label>
+                  <label>{t('admin_origin_city')}</label>
                   <input value={tripForm.origin_city} onChange={(e) => setTripForm({ ...tripForm, origin_city: e.target.value })} placeholder="Civitavecchia" required />
                 </div>
                 <div className="field">
-                  <label>Port destination</label>
+                  <label>{t('admin_dest_port')}</label>
                   <input value={tripForm.destination_port} onChange={(e) => setTripForm({ ...tripForm, destination_port: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Date départ</label>
+                  <label>{t('admin_departure_date')}</label>
                   <input type="date" value={tripForm.departure_date} onChange={(e) => setTripForm({ ...tripForm, departure_date: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Arrivée estimée (ETA)</label>
+                  <label>{t('admin_arrival_eta')}</label>
                   <input type="date" value={tripForm.arrival_eta} onChange={(e) => setTripForm({ ...tripForm, arrival_eta: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Capacité max (kg)</label>
+                  <label>{t('admin_max_weight')}</label>
                   <input type="number" min="1" step="10" value={tripForm.max_weight_kg} onChange={(e) => setTripForm({ ...tripForm, max_weight_kg: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Chauffeur</label>
+                  <label>{t('admin_driver_name')}</label>
                   <input value={tripForm.driver_name} onChange={(e) => setTripForm({ ...tripForm, driver_name: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Tél chauffeur</label>
+                  <label>{t('admin_driver_phone')}</label>
                   <input value={tripForm.driver_phone} onChange={(e) => setTripForm({ ...tripForm, driver_phone: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Immatriculation</label>
+                  <label>{t('admin_vehicle_plate')}</label>
                   <input value={tripForm.vehicle_plate} onChange={(e) => setTripForm({ ...tripForm, vehicle_plate: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Statut</label>
+                  <label>{t('admin_th_status')}</label>
                   <select value={tripForm.status} onChange={(e) => setTripForm({ ...tripForm, status: e.target.value })}>
                     {TRIP_STATUS_OPTIONS.map((s) => (
-                      <option key={s.value} value={s.value}>{s.label}</option>
+                      <option key={s.value} value={s.value}>{t(s.labelKey)}</option>
                     ))}
                   </select>
                 </div>
                 <div className="field">
-                  <label>Notes</label>
+                  <label>{t('admin_th_notes')}</label>
                   <input value={tripForm.notes} onChange={(e) => setTripForm({ ...tripForm, notes: e.target.value })} />
                 </div>
                 <div className="field field-check">
                   <label>
                     <input type="checkbox" checked={tripForm.active} onChange={(e) => setTripForm({ ...tripForm, active: e.target.checked })} />
-                    Actif
+                    {t('admin_active')}
                   </label>
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary btn-sm">{editingTripId ? 'Enregistrer' : 'Ajouter'}</button>
+                  <button type="submit" className="btn btn-primary btn-sm">{editingTripId ? t('admin_save') : t('admin_add')}</button>
                   {editingTripId && (
-                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTripForm}>Annuler</button>
+                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTripForm}>{t('admin_cancel')}</button>
                   )}
                 </div>
               </form>
             </div>
 
             <div className="admin-card">
-              <h3>Voyages ({data.trips.length})</h3>
+              <h3>{t('admin_trips_list')} ({data.trips.length})</h3>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Code</th>
-                      <th>Route</th>
-                      <th>Départ / ETA</th>
-                      <th>Capacité</th>
-                      <th>Chauffeur</th>
-                      <th>Statut</th>
-                      <th>Actions</th>
+                      <th>{t('admin_th_code')}</th>
+                      <th>{t('admin_th_route')}</th>
+                      <th>{t('admin_th_date')}</th>
+                      <th>{t('admin_th_capacity')}</th>
+                      <th>{t('admin_th_driver')}</th>
+                      <th>{t('admin_th_status')}</th>
+                      <th>{t('admin_th_actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -892,12 +889,12 @@ export default function Admin() {
                               onChange={(e) => updateTripStatusInline(tr.id, e.target.value)}
                             >
                               {TRIP_STATUS_OPTIONS.map((s) => (
-                                <option key={s.value} value={s.value}>{s.label}</option>
+                                <option key={s.value} value={s.value}>{t(s.labelKey)}</option>
                               ))}
                             </select>
                           </td>
                           <td className="actions-cell">
-                            <button className="btn btn-sm btn-primary" onClick={() => exportTripManifest(tr)} title="Manifest PDF">📄 PDF</button>
+                            <button className="btn btn-sm btn-primary" onClick={() => exportTripManifest(tr)} title="Manifest PDF">{t('admin_pdf_manifest')}</button>
                             <button className="btn btn-sm btn-outline-dark" onClick={() => editTrip(tr)}>✏️</button>
                             <button className="btn btn-sm btn-outline-dark" onClick={() => toggleTrip(tr)}>{tr.active ? '⏸' : '▶️'}</button>
                             <button className="btn btn-sm btn-danger" onClick={() => deleteTrip(tr.id)}>🗑</button>
@@ -915,25 +912,25 @@ export default function Admin() {
         {tab === 'tariffs' && (
           <>
             <div className="admin-card">
-              <h3>{tariffForm.id ? '✏️ Modifier le tarif' : '➕ Ajouter un tarif'}</h3>
+              <h3>{tariffForm.id ? t('admin_edit_tariff') : t('admin_add_tariff')}</h3>
               <form className="admin-form" onSubmit={saveTariff}>
                 <div className="field">
-                  <label>Direction</label>
+                  <label>{t('admin_th_direction')}</label>
                   <select value={tariffForm.direction} onChange={(e) => changeTariffDirection(e.target.value)}>
-                    <option value="eu_tn">Europe ➔ Tunisie</option>
-                    <option value="tn_eu">Tunisie ➔ Europe</option>
+                    <option value="eu_tn">{t('order_eu_tn')}</option>
+                    <option value="tn_eu">{t('order_tn_eu')}</option>
                   </select>
                 </div>
                 <div className="field">
-                  <label>Pays</label>
+                  <label>{t('admin_th_country')}</label>
                   <input value={tariffForm.country} onChange={(e) => setTariffForm({ ...tariffForm, country: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Prix / kg</label>
+                  <label>{t('admin_th_price_kg')}</label>
                   <input type="number" step="0.01" min="0.01" value={tariffForm.price_per_kg} onChange={(e) => setTariffForm({ ...tariffForm, price_per_kg: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Devise</label>
+                  <label>{t('admin_th_currency')}</label>
                   <select value={tariffForm.currency} onChange={(e) => setTariffForm({ ...tariffForm, currency: e.target.value })}>
                     <option value="EUR">EUR (€)</option>
                     <option value="TND">TND (DT)</option>
@@ -942,48 +939,48 @@ export default function Admin() {
                 <div className="field field-check">
                   <label>
                     <input type="checkbox" checked={tariffForm.active} onChange={(e) => setTariffForm({ ...tariffForm, active: e.target.checked })} />
-                    Actif
+                    {t('admin_active')}
                   </label>
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary btn-sm">{tariffForm.id ? 'Enregistrer' : 'Ajouter'}</button>
+                  <button type="submit" className="btn btn-primary btn-sm">{tariffForm.id ? t('admin_save') : t('admin_add')}</button>
                   {tariffForm.id && (
-                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTariffForm}>Annuler</button>
+                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTariffForm}>{t('admin_cancel')}</button>
                   )}
                 </div>
               </form>
             </div>
 
             <div className="admin-card">
-              <h3>Tarifs ({data.tariffs.length})</h3>
+              <h3>{t('admin_tab_tariffs')} ({data.tariffs.length})</h3>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Direction</th>
-                      <th>Pays</th>
-                      <th>Prix / kg</th>
-                      <th>Devise</th>
-                      <th>Statut</th>
-                      <th>Actions</th>
+                      <th>{t('admin_th_direction')}</th>
+                      <th>{t('admin_th_country')}</th>
+                      <th>{t('admin_th_price_kg')}</th>
+                      <th>{t('admin_th_currency')}</th>
+                      <th>{t('admin_th_status')}</th>
+                      <th>{t('admin_th_actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.tariffs.map((t) => (
-                      <tr key={t.id}>
-                        <td>{t.direction === 'eu_tn' ? 'Europe ➔ Tunisie' : 'Tunisie ➔ Europe'}</td>
-                        <td>{t.country}</td>
-                        <td><strong>{Number(t.price_per_kg).toFixed(2)}</strong></td>
-                        <td>{t.currency}</td>
+                    {data.tariffs.map((tf) => (
+                      <tr key={tf.id}>
+                        <td>{tf.direction === 'eu_tn' ? t('order_eu_tn') : t('order_tn_eu')}</td>
+                        <td>{tf.country}</td>
+                        <td><strong>{Number(tf.price_per_kg).toFixed(2)}</strong></td>
+                        <td>{tf.currency}</td>
                         <td>
-                          <span className={`badge ${t.active ? 'badge-green' : 'badge-gray'}`}>
-                            {t.active ? 'Actif' : 'Inactif'}
+                          <span className={`badge ${tf.active ? 'badge-green' : 'badge-gray'}`}>
+                            {tf.active ? t('admin_active') : t('admin_inactive')}
                           </span>
                         </td>
                         <td className="actions-cell">
-                          <button className="btn btn-sm btn-outline-dark" onClick={() => editTariff(t)}>✏️</button>
-                          <button className="btn btn-sm btn-outline-dark" onClick={() => toggleTariff(t)}>{t.active ? '⏸' : '▶️'}</button>
-                          <button className="btn btn-sm btn-danger" onClick={() => deleteTariff(t.id)}>🗑</button>
+                          <button className="btn btn-sm btn-outline-dark" onClick={() => editTariff(tf)}>✏️</button>
+                          <button className="btn btn-sm btn-outline-dark" onClick={() => toggleTariff(tf)}>{tf.active ? '⏸' : '▶️'}</button>
+                          <button className="btn btn-sm btn-danger" onClick={() => deleteTariff(tf.id)}>🗑</button>
                         </td>
                       </tr>
                     ))}
@@ -1000,42 +997,42 @@ export default function Admin() {
               <input
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
-                placeholder="🔍 Rechercher code, client, email, ville..."
+                placeholder={t('admin_search_orders')}
               />
               <select value={orderStatusFilter} onChange={(e) => setOrderStatusFilter(e.target.value)}>
-                <option value="all">Tous les statuts</option>
+                <option value="all">{t('admin_all_statuses')}</option>
                 {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
+                  <option key={s.value} value={s.value}>{t(s.labelKey)}</option>
                 ))}
               </select>
               <select value={orderTripFilter} onChange={(e) => setOrderTripFilter(e.target.value)}>
-                <option value="all">Tous les voyages</option>
+                <option value="all">{t('admin_all_trips')}</option>
                 {data.trips.map((tr) => (
                   <option key={tr.id} value={tr.id}>{tr.trip_code}</option>
                 ))}
               </select>
               <span className="count-badge">{filteredOrders.length}</span>
               <button className="btn btn-primary btn-sm" onClick={exportFilteredOrdersManifest}>
-                📄 Manifest PDF (filtré)
+                {t('admin_manifest_filtered')}
               </button>
             </div>
 
             {filteredOrders.length === 0 ? (
-              <div className="empty-state">Aucune commande trouvée.</div>
+              <div className="empty-state">{t('admin_no_orders_found')}</div>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Code</th>
-                      <th>Client</th>
-                      <th>Téléphone / Email</th>
-                      <th>Trajet</th>
-                      <th>Voyage</th>
-                      <th>Poids</th>
-                      <th>Prix</th>
-                      <th>Statut</th>
-                      <th>Actions</th>
+                      <th>{t('admin_th_code')}</th>
+                      <th>{t('admin_th_client')}</th>
+                      <th>{t('admin_th_phone_email')}</th>
+                      <th>{t('admin_th_route')}</th>
+                      <th>{t('admin_th_trip')}</th>
+                      <th>{t('admin_th_weight')}</th>
+                      <th>{t('admin_th_price')}</th>
+                      <th>{t('admin_th_status')}</th>
+                      <th>{t('admin_th_actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1059,7 +1056,7 @@ export default function Admin() {
                             value={o.trip_id || ''}
                             onChange={(e) => updateOrderTrip(o.id, e.target.value)}
                           >
-                            <option value="">— Aucun —</option>
+                            <option value="">{t('admin_none_trip')}</option>
                             {data.trips.map((tr) => (
                               <option key={tr.id} value={tr.id}>{tr.trip_code}</option>
                             ))}
@@ -1075,7 +1072,7 @@ export default function Admin() {
                             onChange={(e) => handleStatusChange(o, e.target.value)}
                           >
                             {STATUS_OPTIONS.map((s) => (
-                              <option key={s.value} value={s.value}>{s.label}</option>
+                              <option key={s.value} value={s.value}>{t(s.labelKey)}</option>
                             ))}
                           </select>
                         </td>
@@ -1101,9 +1098,9 @@ export default function Admin() {
 
         {tab === 'messages' && (
           <div className="admin-card">
-            <h3>Messages reçus ({data.messages.length})</h3>
+            <h3>{t('admin_messages_received')} ({data.messages.length})</h3>
             {data.messages.length === 0 ? (
-              <div className="empty-state">Aucun message.</div>
+              <div className="empty-state">{t('admin_no_messages')}</div>
             ) : (
               data.messages.map((m) => (
                 <div className={`message-card ${!m.read ? 'unread' : ''}`} key={m.id}>
@@ -1111,18 +1108,18 @@ export default function Admin() {
                     <strong>{m.name}</strong>
                     <span className="small muted">{formatDateTime(m.created_at)}</span>
                   </div>
-                  <div className="message-phone">📞 {m.phone || 'Non renseigné'}</div>
+                  <div className="message-phone">📞 {m.phone || t('admin_phone_not_set')}</div>
                   <p>{m.content}</p>
                   <div className="message-actions">
                     {m.phone && (
                       <a className="btn btn-sm btn-wa" href={waLink(m.phone, `Bonjour ${m.name}, merci pour votre message.`)} target="_blank" rel="noreferrer">
-                        💬 Répondre WhatsApp
+                        {t('admin_reply_wa')}
                       </a>
                     )}
                     <button className="btn btn-sm btn-outline-dark" onClick={() => toggleMessageRead(m)}>
-                      {m.read ? 'Marquer non lu' : 'Marquer lu'}
+                      {m.read ? t('admin_mark_unread') : t('admin_mark_read')}
                     </button>
-                    <button className="btn btn-sm btn-danger" onClick={() => deleteMessage(m.id)}>Supprimer</button>
+                    <button className="btn btn-sm btn-danger" onClick={() => deleteMessage(m.id)}>{t('admin_delete')}</button>
                   </div>
                 </div>
               ))
@@ -1132,39 +1129,39 @@ export default function Admin() {
 
         {tab === 'settings' && (
           <div className="admin-card">
-            <h3>Paramètres du site</h3>
+            <h3>{t('admin_site_settings')}</h3>
             <form className="admin-form" onSubmit={saveSettings}>
               <div className="field">
-                <label>Nom de l’entreprise</label>
+                <label>{t('admin_company_name')}</label>
                 <input value={settingsForm.company_name || ''} onChange={(e) => updateSetting('company_name', e.target.value)} />
               </div>
               <div className="field">
-                <label>Numéro WhatsApp (sans +)</label>
+                <label>{t('admin_whatsapp_num')}</label>
                 <input value={settingsForm.whatsapp_number || ''} onChange={(e) => updateSetting('whatsapp_number', e.target.value)} placeholder="27688000000" />
               </div>
               <div className="field">
-                <label>Email</label>
+                <label>{t('admin_email')}</label>
                 <input value={settingsForm.email || ''} onChange={(e) => updateSetting('email', e.target.value)} />
               </div>
               <div className="field">
-                <label>Téléphone entreprise</label>
+                <label>{t('admin_company_phone')}</label>
                 <input value={settingsForm.company_phone || ''} onChange={(e) => updateSetting('company_phone', e.target.value)} />
               </div>
               <div className="field">
-                <label>Adresse / Pays</label>
+                <label>{t('admin_company_address')}</label>
                 <input value={settingsForm.company_address || ''} onChange={(e) => updateSetting('company_address', e.target.value)} />
               </div>
               <div className="field">
-                <label>Jours de transit par défaut (ETA)</label>
+                <label>{t('admin_transit_days')}</label>
                 <input type="number" value={settingsForm.default_transit_days || ''} onChange={(e) => updateSetting('default_transit_days', e.target.value)} />
               </div>
               <div className="field">
-                <label>Bannière d’information</label>
+                <label>{t('admin_notice_banner')}</label>
                 <input value={settingsForm.notice_banner || ''} onChange={(e) => updateSetting('notice_banner', e.target.value)} />
               </div>
 
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>🖼️ Image de fond (Hero)</label>
+                <label>{t('admin_hero_image')}</label>
                 <input
                   value={settingsForm.hero_image_url || ''}
                   onChange={(e) => updateSetting('hero_image_url', e.target.value)}
@@ -1172,7 +1169,7 @@ export default function Admin() {
                 />
                 <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                   <input type="file" accept="image/*" onChange={handleHeroUpload} disabled={uploadingHero} style={{ maxWidth: 300, padding: 6, background: '#fff' }} />
-                  {uploadingHero && <span className="small muted">Téléversement...</span>}
+                  {uploadingHero && <span className="small muted">{t('admin_uploading')}</span>}
                 </div>
                 {settingsForm.hero_image_url && (
                   <div style={{ marginTop: 12 }}>
@@ -1186,32 +1183,32 @@ export default function Admin() {
               </div>
 
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Titre Hero (FR)</label>
+                <label>{t('admin_hero_title_fr')}</label>
                 <input value={settingsForm.hero_title || ''} onChange={(e) => updateSetting('hero_title', e.target.value)} />
               </div>
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Sous-titre Hero (FR)</label>
+                <label>{t('admin_hero_sub_fr')}</label>
                 <textarea rows="2" value={settingsForm.hero_subtitle || ''} onChange={(e) => updateSetting('hero_subtitle', e.target.value)} />
               </div>
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Titre Hero (AR) — العربية</label>
+                <label>{t('admin_hero_title_ar')}</label>
                 <input value={settingsForm.hero_title_ar || ''} onChange={(e) => updateSetting('hero_title_ar', e.target.value)} dir="rtl" />
               </div>
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Sous-titre Hero (AR) — العربية</label>
+                <label>{t('admin_hero_sub_ar')}</label>
                 <textarea rows="2" value={settingsForm.hero_subtitle_ar || ''} onChange={(e) => updateSetting('hero_subtitle_ar', e.target.value)} dir="rtl" />
               </div>
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Titre Hero (IT)</label>
+                <label>{t('admin_hero_title_it')}</label>
                 <input value={settingsForm.hero_title_it || ''} onChange={(e) => updateSetting('hero_title_it', e.target.value)} />
               </div>
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Sous-titre Hero (IT)</label>
+                <label>{t('admin_hero_sub_it')}</label>
                 <textarea rows="2" value={settingsForm.hero_subtitle_it || ''} onChange={(e) => updateSetting('hero_subtitle_it', e.target.value)} />
               </div>
 
               <div className="form-actions" style={{ gridColumn: '1 / -1' }}>
-                <button type="submit" className="btn btn-primary btn-sm">💾 Enregistrer les paramètres</button>
+                <button type="submit" className="btn btn-primary btn-sm">{t('admin_save_settings')}</button>
               </div>
             </form>
           </div>
