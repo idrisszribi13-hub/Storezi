@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useI18n, LANGS } from '../lib/i18n'
+import { generateTripManifestPdf, generateFilteredOrdersManifestPdf } from '../lib/pdf'
+import { sendStatusNotification, waLink } from '../lib/notifications'
 
 const STATUS_OPTIONS = [
   { value: 'pending', label: 'En attente' },
@@ -10,9 +13,19 @@ const STATUS_OPTIONS = [
   { value: 'cancelled', label: 'Annulée' }
 ]
 
+const TRIP_STATUS_OPTIONS = [
+  { value: 'scheduled', label: 'Programmé' },
+  { value: 'loading', label: 'Chargement' },
+  { value: 'departed', label: 'En route' },
+  { value: 'arrived', label: 'Arrivé' },
+  { value: 'completed', label: 'Terminé' },
+  { value: 'cancelled', label: 'Annulé' }
+]
+
 const TABS = [
   { id: 'overview', label: 'Vue d’ensemble', icon: '📊' },
   { id: 'schedule', label: 'Planning ramassage', icon: '📅' },
+  { id: 'trips', label: 'Voyages & capacité', icon: '🚚' },
   { id: 'tariffs', label: 'Tarifs', icon: '💰' },
   { id: 'orders', label: 'Commandes', icon: '📦' },
   { id: 'messages', label: 'Messages', icon: '✉️' },
@@ -32,11 +45,6 @@ const formatDateTime = (iso) =>
       })
     : '—'
 
-function waLink(phone, text) {
-  const digits = String(phone || '').replace(/\D/g, '')
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
-}
-
 const emptySchedule = {
   id: null,
   country: 'Italie',
@@ -47,6 +55,7 @@ const emptySchedule = {
   notes: '',
   active: true
 }
+
 const emptyTariff = {
   id: null,
   direction: 'eu_tn',
@@ -56,7 +65,25 @@ const emptyTariff = {
   active: true
 }
 
+const emptyTrip = {
+  id: null,
+  trip_code: '',
+  country: 'Italie',
+  origin_city: '',
+  destination_port: 'Radès / Tunis',
+  departure_date: '',
+  arrival_eta: '',
+  max_weight_kg: 1000,
+  driver_name: '',
+  driver_phone: '',
+  vehicle_plate: '',
+  status: 'scheduled',
+  notes: '',
+  active: true
+}
+
 export default function Admin() {
+  const { lang, setLang } = useI18n()
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [email, setEmail] = useState('')
@@ -65,17 +92,30 @@ export default function Admin() {
   const [loginLoading, setLoginLoading] = useState(false)
 
   const [tab, setTab] = useState('overview')
-  const [data, setData] = useState({ orders: [], messages: [], schedule: [], tariffs: [], settings: {} })
+  const [data, setData] = useState({
+    orders: [],
+    messages: [],
+    schedule: [],
+    tariffs: [],
+    trips: [],
+    notifications: [],
+    settings: {}
+  })
   const [loadingData, setLoadingData] = useState(false)
   const [accessError, setAccessError] = useState('')
 
   const [scheduleForm, setScheduleForm] = useState(emptySchedule)
   const [editingScheduleId, setEditingScheduleId] = useState(null)
   const [tariffForm, setTariffForm] = useState(emptyTariff)
+  const [tripForm, setTripForm] = useState(emptyTrip)
+  const [editingTripId, setEditingTripId] = useState(null)
   const [orderSearch, setOrderSearch] = useState('')
   const [orderStatusFilter, setOrderStatusFilter] = useState('all')
+  const [orderTripFilter, setOrderTripFilter] = useState('all')
   const [settingsForm, setSettingsForm] = useState({})
   const [uploadingHero, setUploadingHero] = useState(false)
+  const [notifyingId, setNotifyingId] = useState(null)
+  const [lastNotify, setLastNotify] = useState(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -93,20 +133,20 @@ export default function Admin() {
     setAccessError('')
     const { data: adminFlag, error: adminError } = await supabase.rpc('is_admin')
     if (adminError || !adminFlag) {
-      setAccessError(
-        "Accès refusé : votre compte n'est pas dans la table admins. Ajoutez votre user_id dans Supabase."
-      )
+      setAccessError("Accès refusé : votre compte n'est pas dans la table admins.")
       setLoadingData(false)
       return
     }
-    const [ordersRes, messagesRes, scheduleRes, tariffsRes, settingsRes] = await Promise.all([
+    const [ordersRes, messagesRes, scheduleRes, tariffsRes, tripsRes, notificationsRes, settingsRes] = await Promise.all([
       supabase.from('orders').select('*').order('created_at', { ascending: false }),
       supabase.from('messages').select('*').order('created_at', { ascending: false }),
       supabase.from('schedule').select('*').order('pickup_date', { ascending: true }),
       supabase.from('tariffs').select('*').order('direction').order('country'),
+      supabase.from('trips').select('*').order('departure_date', { ascending: true }),
+      supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
       supabase.from('settings').select('*')
     ])
-    const firstError = [ordersRes, messagesRes, scheduleRes, tariffsRes, settingsRes]
+    const firstError = [ordersRes, messagesRes, scheduleRes, tariffsRes, tripsRes, notificationsRes, settingsRes]
       .map((r) => r.error)
       .find(Boolean)
     if (firstError) setAccessError('Erreur de chargement : ' + firstError.message)
@@ -115,6 +155,8 @@ export default function Admin() {
       messages: messagesRes.data || [],
       schedule: scheduleRes.data || [],
       tariffs: tariffsRes.data || [],
+      trips: tripsRes.data || [],
+      notifications: notificationsRes.data || [],
       settings: Object.fromEntries((settingsRes.data || []).map((x) => [x.key, x.value]))
     })
     setLoadingData(false)
@@ -132,6 +174,7 @@ export default function Admin() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tariffs' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => loadAll())
       .subscribe()
     return () => {
@@ -142,7 +185,6 @@ export default function Admin() {
   const settingsSnapshot = JSON.stringify(data.settings || {})
   useEffect(() => {
     if (tab === 'settings') setSettingsForm(data.settings || {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsSnapshot, tab])
 
   async function handleLogin(e) {
@@ -164,41 +206,28 @@ export default function Admin() {
   async function handleHeroUpload(e) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      return alert('Veuillez choisir une image valide (JPG, PNG, WEBP).')
-    }
-    if (file.size > 3 * 1024 * 1024) {
-      return alert('Image trop lourde (max 3 Mo). Compressez-la avant de l’envoyer.')
-    }
+    if (!file.type.startsWith('image/')) return alert('Veuillez choisir une image valide.')
+    if (file.size > 3 * 1024 * 1024) return alert('Image trop lourde (max 3 Mo).')
 
     setUploadingHero(true)
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
     const fileName = `hero-${Date.now()}.${ext}`
-
     const { error: uploadError } = await supabase.storage
       .from('site-assets')
       .upload(fileName, file, { upsert: true, cacheControl: '3600' })
-
     if (uploadError) {
       setUploadingHero(false)
       return alert('Erreur upload : ' + uploadError.message)
     }
-
-    const { data: publicData } = supabase.storage
-      .from('site-assets')
-      .getPublicUrl(fileName)
-
+    const { data: publicData } = supabase.storage.from('site-assets').getPublicUrl(fileName)
     const publicUrl = publicData.publicUrl
-
     const { error: dbError } = await supabase
       .from('settings')
       .upsert({ key: 'hero_image_url', value: publicUrl }, { onConflict: 'key' })
-
     setUploadingHero(false)
     if (dbError) return alert('Erreur sauvegarde : ' + dbError.message)
-
     updateSetting('hero_image_url', publicUrl)
-    alert('✅ Image de fond mise à jour avec succès !')
+    alert('✅ Image de fond mise à jour !')
     loadAll()
   }
 
@@ -217,12 +246,10 @@ export default function Admin() {
     setEditingScheduleId(item.id)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-
   function resetScheduleForm() {
     setScheduleForm(emptySchedule)
     setEditingScheduleId(null)
   }
-
   async function saveSchedule(e) {
     e.preventDefault()
     if (!scheduleForm.city.trim() || !scheduleForm.pickup_date) {
@@ -244,18 +271,101 @@ export default function Admin() {
     resetScheduleForm()
     loadAll()
   }
-
   async function deleteSchedule(id) {
-    if (!confirm('Supprimer ce ramassage du planning ?')) return
+    if (!confirm('Supprimer ce ramassage ?')) return
     const { error } = await supabase.from('schedule').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
   }
-
   async function toggleSchedule(item) {
     const { error } = await supabase.from('schedule').update({ active: !item.active }).eq('id', item.id)
     if (error) alert(error.message)
     else loadAll()
+  }
+
+  // ---------- TRIPS ----------
+  function editTrip(item) {
+    setTripForm({
+      id: item.id,
+      trip_code: item.trip_code || '',
+      country: item.country || 'Italie',
+      origin_city: item.origin_city || '',
+      destination_port: item.destination_port || 'Radès / Tunis',
+      departure_date: item.departure_date || '',
+      arrival_eta: item.arrival_eta || '',
+      max_weight_kg: item.max_weight_kg || 1000,
+      driver_name: item.driver_name || '',
+      driver_phone: item.driver_phone || '',
+      vehicle_plate: item.vehicle_plate || '',
+      status: item.status || 'scheduled',
+      notes: item.notes || '',
+      active: !!item.active
+    })
+    setEditingTripId(item.id)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  function resetTripForm() {
+    setTripForm(emptyTrip)
+    setEditingTripId(null)
+  }
+  async function saveTrip(e) {
+    e.preventDefault()
+    if (!tripForm.trip_code.trim() || !tripForm.origin_city.trim() || !tripForm.departure_date) {
+      return alert('Code voyage, ville d’origine et date de départ obligatoires.')
+    }
+    const payload = {
+      trip_code: tripForm.trip_code.trim().toUpperCase(),
+      country: tripForm.country.trim(),
+      origin_city: tripForm.origin_city.trim(),
+      destination_port: tripForm.destination_port.trim() || 'Radès / Tunis',
+      departure_date: tripForm.departure_date,
+      arrival_eta: tripForm.arrival_eta || null,
+      max_weight_kg: parseFloat(tripForm.max_weight_kg) || 1000,
+      driver_name: tripForm.driver_name.trim() || null,
+      driver_phone: tripForm.driver_phone.trim() || null,
+      vehicle_plate: tripForm.vehicle_plate.trim() || null,
+      status: tripForm.status,
+      notes: tripForm.notes.trim() || null,
+      active: !!tripForm.active
+    }
+    const res = editingTripId
+      ? await supabase.from('trips').update(payload).eq('id', editingTripId)
+      : await supabase.from('trips').insert(payload)
+    if (res.error) return alert('Erreur : ' + res.error.message)
+    resetTripForm()
+    loadAll()
+  }
+  async function deleteTrip(id) {
+    if (!confirm('Supprimer ce voyage ? Les commandes liées seront détachées.')) return
+    const { error } = await supabase.from('trips').delete().eq('id', id)
+    if (error) alert(error.message)
+    else loadAll()
+  }
+  async function toggleTrip(item) {
+    const { error } = await supabase.from('trips').update({ active: !item.active }).eq('id', item.id)
+    if (error) alert(error.message)
+    else loadAll()
+  }
+  function updateTripStatusInline(id, status) {
+    supabase
+      .from('trips')
+      .update({ status })
+      .eq('id', id)
+      .then(({ error }) => {
+        if (error) alert(error.message)
+        else loadAll()
+      })
+  }
+
+  function tripBookedWeight(tripId) {
+    return data.orders
+      .filter((o) => o.trip_id === tripId && o.status !== 'cancelled')
+      .reduce((sum, o) => sum + Number(o.weight_kg || 0), 0)
+  }
+
+  function exportTripManifest(trip) {
+    const orders = data.orders.filter((o) => o.trip_id === trip.id)
+    generateTripManifestPdf({ trip, orders, settings: data.settings })
   }
 
   // ---------- TARIFFS ----------
@@ -270,25 +380,16 @@ export default function Admin() {
     })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-
   function resetTariffForm() {
     setTariffForm(emptyTariff)
   }
-
   function changeTariffDirection(dir) {
-    setTariffForm((f) => ({
-      ...f,
-      direction: dir,
-      currency: dir === 'eu_tn' ? 'EUR' : 'TND'
-    }))
+    setTariffForm((f) => ({ ...f, direction: dir, currency: dir === 'eu_tn' ? 'EUR' : 'TND' }))
   }
-
   async function saveTariff(e) {
     e.preventDefault()
     const price = parseFloat(String(tariffForm.price_per_kg).replace(',', '.'))
-    if (!tariffForm.country.trim() || !(price > 0)) {
-      return alert('Pays et prix valide obligatoires.')
-    }
+    if (!tariffForm.country.trim() || !(price > 0)) return alert('Pays et prix valide obligatoires.')
     const payload = {
       direction: tariffForm.direction,
       country: tariffForm.country.trim(),
@@ -303,14 +404,12 @@ export default function Admin() {
     resetTariffForm()
     loadAll()
   }
-
   async function deleteTariff(id) {
     if (!confirm('Supprimer ce tarif ?')) return
     const { error } = await supabase.from('tariffs').delete().eq('id', id)
     if (error) alert(error.message)
     else loadAll()
   }
-
   async function toggleTariff(item) {
     const { error } = await supabase.from('tariffs').update({ active: !item.active }).eq('id', item.id)
     if (error) alert(error.message)
@@ -318,8 +417,29 @@ export default function Admin() {
   }
 
   // ---------- ORDERS ----------
-  async function updateOrderStatus(id, status) {
-    const { error } = await supabase.from('orders').update({ status }).eq('id', id)
+  async function handleStatusChange(order, newStatus) {
+    const { error } = await supabase.from('orders').update({ status: newStatus }).eq('id', order.id)
+    if (error) return alert(error.message)
+
+    setNotifyingId(order.id)
+    const trip = data.trips.find((tr) => tr.id === order.trip_id) || null
+    const res = await sendStatusNotification({
+      order: { ...order, status: newStatus },
+      status: newStatus,
+      trip,
+      lang: 'fr',
+      settings: data.settings
+    })
+    setNotifyingId(null)
+    setLastNotify({ order, status: newStatus, ...res })
+    loadAll()
+  }
+
+  async function updateOrderTrip(orderId, tripId) {
+    const { error } = await supabase
+      .from('orders')
+      .update({ trip_id: tripId || null })
+      .eq('id', orderId)
     if (error) alert(error.message)
     else loadAll()
   }
@@ -335,14 +455,19 @@ export default function Admin() {
     const q = orderSearch.trim().toLowerCase()
     return data.orders.filter((o) => {
       const matchStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter
+      const matchTrip = orderTripFilter === 'all' || o.trip_id === orderTripFilter
       const matchQ =
         !q ||
-        `${o.tracking_code} ${o.customer_name} ${o.phone} ${o.from_city} ${o.to_city} ${o.country}`
+        `${o.tracking_code} ${o.customer_name} ${o.phone} ${o.email || ''} ${o.from_city} ${o.to_city} ${o.country}`
           .toLowerCase()
           .includes(q)
-      return matchStatus && matchQ
+      return matchStatus && matchTrip && matchQ
     })
-  }, [data.orders, orderSearch, orderStatusFilter])
+  }, [data.orders, orderSearch, orderStatusFilter, orderTripFilter])
+
+  function exportFilteredOrdersManifest() {
+    generateFilteredOrdersManifestPdf({ orders: filteredOrders, settings: data.settings })
+  }
 
   // ---------- MESSAGES ----------
   async function toggleMessageRead(m) {
@@ -350,7 +475,6 @@ export default function Admin() {
     if (error) alert(error.message)
     else loadAll()
   }
-
   async function deleteMessage(id) {
     if (!confirm('Supprimer ce message ?')) return
     const { error } = await supabase.from('messages').delete().eq('id', id)
@@ -370,7 +494,6 @@ export default function Admin() {
     alert('Paramètres enregistrés ✅')
     loadAll()
   }
-
   function updateSetting(key, value) {
     setSettingsForm((f) => ({ ...f, [key]: value }))
   }
@@ -378,6 +501,7 @@ export default function Admin() {
   const pendingOrders = data.orders.filter((o) => o.status === 'pending').length
   const unreadMessages = data.messages.filter((m) => !m.read).length
   const activeSchedule = data.schedule.filter((s) => s.active).length
+  const activeTrips = data.trips.filter((tr) => tr.active).length
   const totalWeight = data.orders.reduce((sum, o) => sum + Number(o.weight_kg || 0), 0)
 
   if (authLoading) return <div className="loading-screen">Chargement...</div>
@@ -394,17 +518,11 @@ export default function Admin() {
           <form onSubmit={handleLogin}>
             <div className="field">
               <label>Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="field">
               <label>Mot de passe</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-              />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
             {loginError && <div className="alert-error">⚠️ {loginError}</div>}
             <button className="btn btn-primary btn-block" type="submit" disabled={loginLoading}>
@@ -426,14 +544,21 @@ export default function Admin() {
           SUB<span>WAY</span> Admin
         </div>
         <nav>
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-              <span>{t.icon}</span> {t.label}
+          {TABS.map((tb) => (
+            <button key={tb.id} className={tab === tb.id ? 'active' : ''} onClick={() => setTab(tb.id)}>
+              <span>{tb.icon}</span> {tb.label}
             </button>
           ))}
         </nav>
         <div className="admin-user">
           <small>{session.user.email}</small>
+          <div className="admin-lang">
+            {LANGS.map((l) => (
+              <button key={l.code} className={lang === l.code ? 'active' : ''} onClick={() => setLang(l.code)}>
+                {l.label}
+              </button>
+            ))}
+          </div>
           <a href="/" className="btn btn-sm btn-outline-dark">
             🌐 Voir le site
           </a>
@@ -445,7 +570,7 @@ export default function Admin() {
 
       <main className="admin-main">
         <header className="admin-header">
-          <h1>{TABS.find((t) => t.id === tab)?.label}</h1>
+          <h1>{TABS.find((tb) => tb.id === tab)?.label}</h1>
           <button className="btn btn-outline-dark btn-sm" onClick={loadAll} disabled={loadingData}>
             {loadingData ? 'Chargement...' : '🔄 Actualiser'}
           </button>
@@ -453,13 +578,33 @@ export default function Admin() {
 
         {accessError && <div className="alert-error">⚠️ {accessError}</div>}
 
+        {lastNotify && (
+          <div className="notify-banner">
+            <div>
+              <strong>🔔 Notification ({lastNotify.order.tracking_code}) :</strong>{' '}
+              {lastNotify.edgeOk
+                ? 'Envoyée via Edge Function ✅'
+                : 'Edge Function indisponible — utilisez WhatsApp :'}
+              <div className="small muted">{lastNotify.message}</div>
+            </div>
+            <div className="notify-actions">
+              <a className="btn btn-sm btn-wa" href={lastNotify.waUrl} target="_blank" rel="noreferrer">
+                💬 Ouvrir WhatsApp
+              </a>
+              <button className="btn btn-sm btn-outline-dark" onClick={() => setLastNotify(null)}>
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
         {tab === 'overview' && (
           <>
             <div className="stat-grid">
               <div className="stat-card">
                 <div>
                   <strong>{data.orders.length}</strong>
-                  <span>Commandes totales</span>
+                  <span>Commandes</span>
                 </div>
                 <span>📦</span>
               </div>
@@ -472,24 +617,24 @@ export default function Admin() {
               </div>
               <div className="stat-card">
                 <div>
+                  <strong>{activeTrips}</strong>
+                  <span>Voyages actifs</span>
+                </div>
+                <span>🚚</span>
+              </div>
+              <div className="stat-card">
+                <div>
                   <strong>{unreadMessages}</strong>
                   <span>Messages non lus</span>
                 </div>
                 <span>✉️</span>
-              </div>
-              <div className="stat-card">
-                <div>
-                  <strong>{activeSchedule}</strong>
-                  <span>Villes actives</span>
-                </div>
-                <span>📅</span>
               </div>
             </div>
 
             <div className="admin-card">
               <h3>Dernières commandes</h3>
               {data.orders.length === 0 ? (
-                <div className="empty-state">Aucune commande pour le moment.</div>
+                <div className="empty-state">Aucune commande.</div>
               ) : (
                 <div className="table-wrap">
                   <table>
@@ -507,20 +652,14 @@ export default function Admin() {
                     <tbody>
                       {data.orders.slice(0, 5).map((o) => (
                         <tr key={o.id}>
-                          <td>
-                            <strong>{o.tracking_code}</strong>
-                          </td>
+                          <td><strong>{o.tracking_code}</strong></td>
                           <td>
                             {o.customer_name}
                             <div className="small muted">{o.phone}</div>
                           </td>
-                          <td>
-                            {flagOf(o.country)} {o.from_city} ➔ {o.to_city}
-                          </td>
+                          <td>{flagOf(o.country)} {o.from_city} ➔ {o.to_city}</td>
                           <td>{Number(o.weight_kg)} kg</td>
-                          <td>
-                            {Number(o.estimated_price).toFixed(2)} {o.currency === 'TND' ? 'DT' : '€'}
-                          </td>
+                          <td>{Number(o.estimated_price).toFixed(2)} {o.currency === 'TND' ? 'DT' : '€'}</td>
                           <td>
                             <span className={`badge badge-${o.status}`}>
                               {STATUS_OPTIONS.find((s) => s.value === o.status)?.label || o.status}
@@ -536,24 +675,22 @@ export default function Admin() {
             </div>
 
             <div className="admin-card">
-              <h3>💡 Actions rapides</h3>
-              <div className="quick-actions">
-                <button className="btn btn-primary btn-sm" onClick={() => setTab('schedule')}>
-                  📅 Modifier le planning
-                </button>
-                <button className="btn btn-outline-dark btn-sm" onClick={() => setTab('orders')}>
-                  📦 Voir les commandes
-                </button>
-                <button className="btn btn-outline-dark btn-sm" onClick={() => setTab('messages')}>
-                  ✉️ Lire les messages
-                </button>
-                <button className="btn btn-outline-dark btn-sm" onClick={() => setTab('settings')}>
-                  ⚙️ Paramètres du site
-                </button>
-              </div>
-              <p className="muted small" style={{ marginTop: 12 }}>
-                Poids total des commandes enregistrées : <strong>{totalWeight.toFixed(1)} kg</strong>
-              </p>
+              <h3>🔔 Dernières notifications</h3>
+              {data.notifications.length === 0 ? (
+                <div className="empty-state">Aucune notification.</div>
+              ) : (
+                data.notifications.slice(0, 6).map((n) => (
+                  <div className="message-card" key={n.id}>
+                    <div className="message-head">
+                      <strong>{n.channel.toUpperCase()} — {n.status}</strong>
+                      <span className="small muted">{formatDateTime(n.created_at)}</span>
+                    </div>
+                    <div className="small muted">{n.recipient}</div>
+                    <p className="small">{n.body}</p>
+                    {n.error && <div className="small" style={{ color: '#b91c1c' }}>Erreur: {n.error}</div>}
+                  </div>
+                ))
+              )}
             </div>
           </>
         )}
@@ -565,73 +702,38 @@ export default function Admin() {
               <form className="admin-form" onSubmit={saveSchedule}>
                 <div className="field">
                   <label>Pays</label>
-                  <input
-                    value={scheduleForm.country}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, country: e.target.value })}
-                    placeholder="Italie"
-                    required
-                  />
+                  <input value={scheduleForm.country} onChange={(e) => setScheduleForm({ ...scheduleForm, country: e.target.value })} required />
                 </div>
                 <div className="field">
                   <label>Ville(s)</label>
-                  <input
-                    value={scheduleForm.city}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, city: e.target.value })}
-                    placeholder="Como / Milan"
-                    required
-                  />
+                  <input value={scheduleForm.city} onChange={(e) => setScheduleForm({ ...scheduleForm, city: e.target.value })} required />
                 </div>
                 <div className="field">
                   <label>Date de ramassage</label>
-                  <input
-                    type="date"
-                    value={scheduleForm.pickup_date}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, pickup_date: e.target.value })}
-                    required
-                  />
+                  <input type="date" value={scheduleForm.pickup_date} onChange={(e) => setScheduleForm({ ...scheduleForm, pickup_date: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Date de fin (optionnel)</label>
-                  <input
-                    type="date"
-                    value={scheduleForm.end_date}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, end_date: e.target.value })}
-                  />
+                  <label>Date de fin</label>
+                  <input type="date" value={scheduleForm.end_date} onChange={(e) => setScheduleForm({ ...scheduleForm, end_date: e.target.value })} />
                 </div>
                 <div className="field">
                   <label>Destination</label>
-                  <input
-                    value={scheduleForm.destination}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, destination: e.target.value })}
-                    placeholder="Tunisie"
-                  />
+                  <input value={scheduleForm.destination} onChange={(e) => setScheduleForm({ ...scheduleForm, destination: e.target.value })} />
                 </div>
                 <div className="field">
                   <label>Notes</label>
-                  <input
-                    value={scheduleForm.notes}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, notes: e.target.value })}
-                    placeholder="Détails, points de rendez-vous..."
-                  />
+                  <input value={scheduleForm.notes} onChange={(e) => setScheduleForm({ ...scheduleForm, notes: e.target.value })} />
                 </div>
                 <div className="field field-check">
                   <label>
-                    <input
-                      type="checkbox"
-                      checked={scheduleForm.active}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, active: e.target.checked })}
-                    />
-                    Actif (visible sur le site)
+                    <input type="checkbox" checked={scheduleForm.active} onChange={(e) => setScheduleForm({ ...scheduleForm, active: e.target.checked })} />
+                    Actif
                   </label>
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    {editingScheduleId ? 'Enregistrer' : 'Ajouter'}
-                  </button>
+                  <button type="submit" className="btn btn-primary btn-sm">{editingScheduleId ? 'Enregistrer' : 'Ajouter'}</button>
                   {editingScheduleId && (
-                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetScheduleForm}>
-                      Annuler
-                    </button>
+                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetScheduleForm}>Annuler</button>
                   )}
                 </div>
               </form>
@@ -639,55 +741,173 @@ export default function Admin() {
 
             <div className="admin-card">
               <h3>Planning actuel ({data.schedule.length})</h3>
-              {data.schedule.length === 0 ? (
-                <div className="empty-state">Aucun ramassage enregistré.</div>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Pays</th>
-                        <th>Ville(s)</th>
-                        <th>Destination</th>
-                        <th>Notes</th>
-                        <th>Statut</th>
-                        <th>Actions</th>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Pays</th>
+                      <th>Ville(s)</th>
+                      <th>Destination</th>
+                      <th>Notes</th>
+                      <th>Statut</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.schedule.map((item) => (
+                      <tr key={item.id}>
+                        <td><strong>{item.pickup_date}</strong></td>
+                        <td>{item.country}</td>
+                        <td>{item.city}</td>
+                        <td>{item.destination}</td>
+                        <td className="small">{item.notes || '—'}</td>
+                        <td>
+                          <span className={`badge ${item.active ? 'badge-green' : 'badge-gray'}`}>
+                            {item.active ? 'Actif' : 'Inactif'}
+                          </span>
+                        </td>
+                        <td className="actions-cell">
+                          <button className="btn btn-sm btn-outline-dark" onClick={() => editSchedule(item)}>✏️</button>
+                          <button className="btn btn-sm btn-outline-dark" onClick={() => toggleSchedule(item)}>{item.active ? '⏸' : '▶️'}</button>
+                          <button className="btn btn-sm btn-danger" onClick={() => deleteSchedule(item.id)}>🗑</button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {data.schedule.map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <strong>{item.pickup_date}</strong>
-                            {item.end_date && <div className="small muted">→ {item.end_date}</div>}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === 'trips' && (
+          <>
+            <div className="admin-card">
+              <h3>{editingTripId ? '✏️ Modifier le voyage' : '➕ Ajouter un voyage'}</h3>
+              <form className="admin-form" onSubmit={saveTrip}>
+                <div className="field">
+                  <label>Code voyage</label>
+                  <input value={tripForm.trip_code} onChange={(e) => setTripForm({ ...tripForm, trip_code: e.target.value })} placeholder="TRIP-IT-02" required />
+                </div>
+                <div className="field">
+                  <label>Pays</label>
+                  <input value={tripForm.country} onChange={(e) => setTripForm({ ...tripForm, country: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label>Ville / Port départ</label>
+                  <input value={tripForm.origin_city} onChange={(e) => setTripForm({ ...tripForm, origin_city: e.target.value })} placeholder="Civitavecchia" required />
+                </div>
+                <div className="field">
+                  <label>Port destination</label>
+                  <input value={tripForm.destination_port} onChange={(e) => setTripForm({ ...tripForm, destination_port: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label>Date départ</label>
+                  <input type="date" value={tripForm.departure_date} onChange={(e) => setTripForm({ ...tripForm, departure_date: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label>Arrivée estimée (ETA)</label>
+                  <input type="date" value={tripForm.arrival_eta} onChange={(e) => setTripForm({ ...tripForm, arrival_eta: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label>Capacité max (kg)</label>
+                  <input type="number" min="1" step="10" value={tripForm.max_weight_kg} onChange={(e) => setTripForm({ ...tripForm, max_weight_kg: e.target.value })} required />
+                </div>
+                <div className="field">
+                  <label>Chauffeur</label>
+                  <input value={tripForm.driver_name} onChange={(e) => setTripForm({ ...tripForm, driver_name: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label>Tél chauffeur</label>
+                  <input value={tripForm.driver_phone} onChange={(e) => setTripForm({ ...tripForm, driver_phone: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label>Immatriculation</label>
+                  <input value={tripForm.vehicle_plate} onChange={(e) => setTripForm({ ...tripForm, vehicle_plate: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label>Statut</label>
+                  <select value={tripForm.status} onChange={(e) => setTripForm({ ...tripForm, status: e.target.value })}>
+                    {TRIP_STATUS_OPTIONS.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Notes</label>
+                  <input value={tripForm.notes} onChange={(e) => setTripForm({ ...tripForm, notes: e.target.value })} />
+                </div>
+                <div className="field field-check">
+                  <label>
+                    <input type="checkbox" checked={tripForm.active} onChange={(e) => setTripForm({ ...tripForm, active: e.target.checked })} />
+                    Actif
+                  </label>
+                </div>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary btn-sm">{editingTripId ? 'Enregistrer' : 'Ajouter'}</button>
+                  {editingTripId && (
+                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTripForm}>Annuler</button>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            <div className="admin-card">
+              <h3>Voyages ({data.trips.length})</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Code</th>
+                      <th>Route</th>
+                      <th>Départ / ETA</th>
+                      <th>Capacité</th>
+                      <th>Chauffeur</th>
+                      <th>Statut</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.trips.map((tr) => {
+                      const booked = tripBookedWeight(tr.id)
+                      const max = Number(tr.max_weight_kg || 0)
+                      const pct = max > 0 ? Math.min(100, Math.round((booked / max) * 100)) : 0
+                      return (
+                        <tr key={tr.id}>
+                          <td><strong>{tr.trip_code}</strong></td>
+                          <td>{flagOf(tr.country)} {tr.origin_city} ➔ {tr.destination_port}</td>
+                          <td>{tr.departure_date}<div className="small muted">ETA: {tr.arrival_eta || '—'}</div></td>
+                          <td style={{ minWidth: 150 }}>
+                            <div className="small">{booked.toFixed(1)} / {max.toFixed(0)} kg ({pct}%)</div>
+                            <div className="capacity-bar">
+                              <div className={`capacity-fill ${pct >= 100 ? 'full' : ''}`} style={{ width: `${pct}%` }} />
+                            </div>
                           </td>
-                          <td>{item.country}</td>
-                          <td>{item.city}</td>
-                          <td>{item.destination}</td>
-                          <td className="small">{item.notes || '—'}</td>
+                          <td>{tr.driver_name || '—'}<div className="small muted">{tr.vehicle_plate || ''}</div></td>
                           <td>
-                            <span className={`badge ${item.active ? 'badge-green' : 'badge-gray'}`}>
-                              {item.active ? 'Actif' : 'Inactif'}
-                            </span>
+                            <select
+                              className="status-select"
+                              value={tr.status}
+                              onChange={(e) => updateTripStatusInline(tr.id, e.target.value)}
+                            >
+                              {TRIP_STATUS_OPTIONS.map((s) => (
+                                <option key={s.value} value={s.value}>{s.label}</option>
+                              ))}
+                            </select>
                           </td>
                           <td className="actions-cell">
-                            <button className="btn btn-sm btn-outline-dark" onClick={() => editSchedule(item)}>
-                              ✏️
-                            </button>
-                            <button className="btn btn-sm btn-outline-dark" onClick={() => toggleSchedule(item)}>
-                              {item.active ? '⏸' : '▶️'}
-                            </button>
-                            <button className="btn btn-sm btn-danger" onClick={() => deleteSchedule(item.id)}>
-                              🗑
-                            </button>
+                            <button className="btn btn-sm btn-primary" onClick={() => exportTripManifest(tr)} title="Manifest PDF">📄 PDF</button>
+                            <button className="btn btn-sm btn-outline-dark" onClick={() => editTrip(tr)}>✏️</button>
+                            <button className="btn btn-sm btn-outline-dark" onClick={() => toggleTrip(tr)}>{tr.active ? '⏸' : '▶️'}</button>
+                            <button className="btn btn-sm btn-danger" onClick={() => deleteTrip(tr.id)}>🗑</button>
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
@@ -706,106 +926,70 @@ export default function Admin() {
                 </div>
                 <div className="field">
                   <label>Pays</label>
-                  <input
-                    value={tariffForm.country}
-                    onChange={(e) => setTariffForm({ ...tariffForm, country: e.target.value })}
-                    placeholder="Italie"
-                    required
-                  />
+                  <input value={tariffForm.country} onChange={(e) => setTariffForm({ ...tariffForm, country: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Prix par kg</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={tariffForm.price_per_kg}
-                    onChange={(e) => setTariffForm({ ...tariffForm, price_per_kg: e.target.value })}
-                    placeholder="4.00"
-                    required
-                  />
+                  <label>Prix / kg</label>
+                  <input type="number" step="0.01" min="0.01" value={tariffForm.price_per_kg} onChange={(e) => setTariffForm({ ...tariffForm, price_per_kg: e.target.value })} required />
                 </div>
                 <div className="field">
                   <label>Devise</label>
-                  <select
-                    value={tariffForm.currency}
-                    onChange={(e) => setTariffForm({ ...tariffForm, currency: e.target.value })}
-                  >
+                  <select value={tariffForm.currency} onChange={(e) => setTariffForm({ ...tariffForm, currency: e.target.value })}>
                     <option value="EUR">EUR (€)</option>
                     <option value="TND">TND (DT)</option>
                   </select>
                 </div>
                 <div className="field field-check">
                   <label>
-                    <input
-                      type="checkbox"
-                      checked={tariffForm.active}
-                      onChange={(e) => setTariffForm({ ...tariffForm, active: e.target.checked })}
-                    />
+                    <input type="checkbox" checked={tariffForm.active} onChange={(e) => setTariffForm({ ...tariffForm, active: e.target.checked })} />
                     Actif
                   </label>
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    {tariffForm.id ? 'Enregistrer' : 'Ajouter'}
-                  </button>
+                  <button type="submit" className="btn btn-primary btn-sm">{tariffForm.id ? 'Enregistrer' : 'Ajouter'}</button>
                   {tariffForm.id && (
-                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTariffForm}>
-                      Annuler
-                    </button>
+                    <button type="button" className="btn btn-outline-dark btn-sm" onClick={resetTariffForm}>Annuler</button>
                   )}
                 </div>
               </form>
             </div>
 
             <div className="admin-card">
-              <h3>Tarifs actuels ({data.tariffs.length})</h3>
-              {data.tariffs.length === 0 ? (
-                <div className="empty-state">Aucun tarif enregistré.</div>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Direction</th>
-                        <th>Pays</th>
-                        <th>Prix / kg</th>
-                        <th>Devise</th>
-                        <th>Statut</th>
-                        <th>Actions</th>
+              <h3>Tarifs ({data.tariffs.length})</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Direction</th>
+                      <th>Pays</th>
+                      <th>Prix / kg</th>
+                      <th>Devise</th>
+                      <th>Statut</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.tariffs.map((t) => (
+                      <tr key={t.id}>
+                        <td>{t.direction === 'eu_tn' ? 'Europe ➔ Tunisie' : 'Tunisie ➔ Europe'}</td>
+                        <td>{t.country}</td>
+                        <td><strong>{Number(t.price_per_kg).toFixed(2)}</strong></td>
+                        <td>{t.currency}</td>
+                        <td>
+                          <span className={`badge ${t.active ? 'badge-green' : 'badge-gray'}`}>
+                            {t.active ? 'Actif' : 'Inactif'}
+                          </span>
+                        </td>
+                        <td className="actions-cell">
+                          <button className="btn btn-sm btn-outline-dark" onClick={() => editTariff(t)}>✏️</button>
+                          <button className="btn btn-sm btn-outline-dark" onClick={() => toggleTariff(t)}>{t.active ? '⏸' : '▶️'}</button>
+                          <button className="btn btn-sm btn-danger" onClick={() => deleteTariff(t.id)}>🗑</button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {data.tariffs.map((t) => (
-                        <tr key={t.id}>
-                          <td>{t.direction === 'eu_tn' ? 'Europe ➔ Tunisie' : 'Tunisie ➔ Europe'}</td>
-                          <td>{t.country}</td>
-                          <td>
-                            <strong>{Number(t.price_per_kg).toFixed(2)}</strong>
-                          </td>
-                          <td>{t.currency}</td>
-                          <td>
-                            <span className={`badge ${t.active ? 'badge-green' : 'badge-gray'}`}>
-                              {t.active ? 'Actif' : 'Inactif'}
-                            </span>
-                          </td>
-                          <td className="actions-cell">
-                            <button className="btn btn-sm btn-outline-dark" onClick={() => editTariff(t)}>
-                              ✏️
-                            </button>
-                            <button className="btn btn-sm btn-outline-dark" onClick={() => toggleTariff(t)}>
-                              {t.active ? '⏸' : '▶️'}
-                            </button>
-                            <button className="btn btn-sm btn-danger" onClick={() => deleteTariff(t.id)}>
-                              🗑
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
@@ -816,17 +1000,24 @@ export default function Admin() {
               <input
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
-                placeholder="🔍 Rechercher code, client, téléphone, ville..."
+                placeholder="🔍 Rechercher code, client, email, ville..."
               />
               <select value={orderStatusFilter} onChange={(e) => setOrderStatusFilter(e.target.value)}>
                 <option value="all">Tous les statuts</option>
                 {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
+                  <option key={s.value} value={s.value}>{s.label}</option>
                 ))}
               </select>
-              <span className="count-badge">{filteredOrders.length} commande(s)</span>
+              <select value={orderTripFilter} onChange={(e) => setOrderTripFilter(e.target.value)}>
+                <option value="all">Tous les voyages</option>
+                {data.trips.map((tr) => (
+                  <option key={tr.id} value={tr.id}>{tr.trip_code}</option>
+                ))}
+              </select>
+              <span className="count-badge">{filteredOrders.length}</span>
+              <button className="btn btn-primary btn-sm" onClick={exportFilteredOrdersManifest}>
+                📄 Manifest PDF (filtré)
+              </button>
             </div>
 
             {filteredOrders.length === 0 ? (
@@ -838,58 +1029,56 @@ export default function Admin() {
                     <tr>
                       <th>Code</th>
                       <th>Client</th>
-                      <th>Téléphone</th>
+                      <th>Téléphone / Email</th>
                       <th>Trajet</th>
+                      <th>Voyage</th>
                       <th>Poids</th>
-                      <th>Prix estimé</th>
+                      <th>Prix</th>
                       <th>Statut</th>
-                      <th>Date</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredOrders.map((o) => (
                       <tr key={o.id}>
-                        <td>
-                          <strong>{o.tracking_code}</strong>
-                        </td>
+                        <td><strong>{o.tracking_code}</strong></td>
                         <td>
                           {o.customer_name}
                           {o.notes && <div className="small muted">📝 {o.notes}</div>}
                         </td>
                         <td>
-                          <a
-                            href={waLink(
-                              o.phone,
-                              `Bonjour ${o.customer_name}, concernant votre commande ${o.tracking_code} (${o.from_city} ➔ ${o.to_city}).`
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
+                          <a href={waLink(o.phone, `Bonjour ${o.customer_name}, commande ${o.tracking_code}.`)} target="_blank" rel="noreferrer">
                             {o.phone}
                           </a>
+                          {o.email && <div className="small muted">{o.email}</div>}
                         </td>
+                        <td>{flagOf(o.country)} {o.from_city} ➔ {o.to_city}</td>
                         <td>
-                          {flagOf(o.country)} {o.from_city} ➔ {o.to_city}
+                          <select
+                            className="status-select"
+                            value={o.trip_id || ''}
+                            onChange={(e) => updateOrderTrip(o.id, e.target.value)}
+                          >
+                            <option value="">— Aucun —</option>
+                            {data.trips.map((tr) => (
+                              <option key={tr.id} value={tr.id}>{tr.trip_code}</option>
+                            ))}
+                          </select>
                         </td>
                         <td>{Number(o.weight_kg)} kg</td>
-                        <td>
-                          {Number(o.estimated_price).toFixed(2)} {o.currency === 'TND' ? 'DT' : '€'}
-                        </td>
+                        <td>{Number(o.estimated_price).toFixed(2)} {o.currency === 'TND' ? 'DT' : '€'}</td>
                         <td>
                           <select
                             className="status-select"
                             value={o.status}
-                            onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                            disabled={notifyingId === o.id}
+                            onChange={(e) => handleStatusChange(o, e.target.value)}
                           >
                             {STATUS_OPTIONS.map((s) => (
-                              <option key={s.value} value={s.value}>
-                                {s.label}
-                              </option>
+                              <option key={s.value} value={s.value}>{s.label}</option>
                             ))}
                           </select>
                         </td>
-                        <td className="small">{formatDateTime(o.created_at)}</td>
                         <td className="actions-cell">
                           <a
                             className="btn btn-sm btn-wa"
@@ -899,9 +1088,7 @@ export default function Admin() {
                           >
                             💬
                           </a>
-                          <button className="btn btn-sm btn-danger" onClick={() => deleteOrder(o.id)}>
-                            🗑
-                          </button>
+                          <button className="btn btn-sm btn-danger" onClick={() => deleteOrder(o.id)}>🗑</button>
                         </td>
                       </tr>
                     ))}
@@ -916,7 +1103,7 @@ export default function Admin() {
           <div className="admin-card">
             <h3>Messages reçus ({data.messages.length})</h3>
             {data.messages.length === 0 ? (
-              <div className="empty-state">Aucun message pour le moment.</div>
+              <div className="empty-state">Aucun message.</div>
             ) : (
               data.messages.map((m) => (
                 <div className={`message-card ${!m.read ? 'unread' : ''}`} key={m.id}>
@@ -928,21 +1115,14 @@ export default function Admin() {
                   <p>{m.content}</p>
                   <div className="message-actions">
                     {m.phone && (
-                      <a
-                        className="btn btn-sm btn-wa"
-                        href={waLink(m.phone, `Bonjour ${m.name}, merci pour votre message. `)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
+                      <a className="btn btn-sm btn-wa" href={waLink(m.phone, `Bonjour ${m.name}, merci pour votre message.`)} target="_blank" rel="noreferrer">
                         💬 Répondre WhatsApp
                       </a>
                     )}
                     <button className="btn btn-sm btn-outline-dark" onClick={() => toggleMessageRead(m)}>
                       {m.read ? 'Marquer non lu' : 'Marquer lu'}
                     </button>
-                    <button className="btn btn-sm btn-danger" onClick={() => deleteMessage(m.id)}>
-                      Supprimer
-                    </button>
+                    <button className="btn btn-sm btn-danger" onClick={() => deleteMessage(m.id)}>Supprimer</button>
                   </div>
                 </div>
               ))
@@ -956,94 +1136,84 @@ export default function Admin() {
             <form className="admin-form" onSubmit={saveSettings}>
               <div className="field">
                 <label>Nom de l’entreprise</label>
-                <input
-                  value={settingsForm.company_name || ''}
-                  onChange={(e) => updateSetting('company_name', e.target.value)}
-                />
+                <input value={settingsForm.company_name || ''} onChange={(e) => updateSetting('company_name', e.target.value)} />
               </div>
               <div className="field">
                 <label>Numéro WhatsApp (sans +)</label>
-                <input
-                  value={settingsForm.whatsapp_number || ''}
-                  onChange={(e) => updateSetting('whatsapp_number', e.target.value)}
-                  placeholder="27688000000"
-                />
+                <input value={settingsForm.whatsapp_number || ''} onChange={(e) => updateSetting('whatsapp_number', e.target.value)} placeholder="27688000000" />
               </div>
               <div className="field">
                 <label>Email</label>
-                <input
-                  value={settingsForm.email || ''}
-                  onChange={(e) => updateSetting('email', e.target.value)}
-                />
+                <input value={settingsForm.email || ''} onChange={(e) => updateSetting('email', e.target.value)} />
+              </div>
+              <div className="field">
+                <label>Téléphone entreprise</label>
+                <input value={settingsForm.company_phone || ''} onChange={(e) => updateSetting('company_phone', e.target.value)} />
+              </div>
+              <div className="field">
+                <label>Adresse / Pays</label>
+                <input value={settingsForm.company_address || ''} onChange={(e) => updateSetting('company_address', e.target.value)} />
+              </div>
+              <div className="field">
+                <label>Jours de transit par défaut (ETA)</label>
+                <input type="number" value={settingsForm.default_transit_days || ''} onChange={(e) => updateSetting('default_transit_days', e.target.value)} />
               </div>
               <div className="field">
                 <label>Bannière d’information</label>
-                <input
-                  value={settingsForm.notice_banner || ''}
-                  onChange={(e) => updateSetting('notice_banner', e.target.value)}
-                />
+                <input value={settingsForm.notice_banner || ''} onChange={(e) => updateSetting('notice_banner', e.target.value)} />
               </div>
 
-              {/* ✅ NOUVEAU : Image de fond (Hero) */}
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>🖼️ Image de fond (Hero) — URL ou Upload</label>
+                <label>🖼️ Image de fond (Hero)</label>
                 <input
                   value={settingsForm.hero_image_url || ''}
                   onChange={(e) => updateSetting('hero_image_url', e.target.value)}
                   placeholder="https://..."
                 />
                 <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleHeroUpload}
-                    disabled={uploadingHero}
-                    style={{ maxWidth: 300, padding: 6, background: '#fff' }}
-                  />
-                  {uploadingHero && <span className="small muted">Téléversement en cours...</span>}
+                  <input type="file" accept="image/*" onChange={handleHeroUpload} disabled={uploadingHero} style={{ maxWidth: 300, padding: 6, background: '#fff' }} />
+                  {uploadingHero && <span className="small muted">Téléversement...</span>}
                 </div>
                 {settingsForm.hero_image_url && (
                   <div style={{ marginTop: 12 }}>
                     <img
                       src={settingsForm.hero_image_url}
-                      alt="Aperçu fond"
-                      style={{
-                        width: '100%',
-                        maxHeight: 180,
-                        objectFit: 'cover',
-                        borderRadius: 12,
-                        border: '1px solid #e2e8f0'
-                      }}
+                      alt="Aperçu"
+                      style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 12, border: '1px solid #e2e8f0' }}
                     />
                   </div>
                 )}
               </div>
 
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Titre principal (Hero)</label>
-                <input
-                  value={settingsForm.hero_title || ''}
-                  onChange={(e) => updateSetting('hero_title', e.target.value)}
-                />
+                <label>Titre Hero (FR)</label>
+                <input value={settingsForm.hero_title || ''} onChange={(e) => updateSetting('hero_title', e.target.value)} />
               </div>
               <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Sous-titre (Hero)</label>
-                <textarea
-                  rows="3"
-                  value={settingsForm.hero_subtitle || ''}
-                  onChange={(e) => updateSetting('hero_subtitle', e.target.value)}
-                />
+                <label>Sous-titre Hero (FR)</label>
+                <textarea rows="2" value={settingsForm.hero_subtitle || ''} onChange={(e) => updateSetting('hero_subtitle', e.target.value)} />
               </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>Titre Hero (AR) — العربية</label>
+                <input value={settingsForm.hero_title_ar || ''} onChange={(e) => updateSetting('hero_title_ar', e.target.value)} dir="rtl" />
+              </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>Sous-titre Hero (AR) — العربية</label>
+                <textarea rows="2" value={settingsForm.hero_subtitle_ar || ''} onChange={(e) => updateSetting('hero_subtitle_ar', e.target.value)} dir="rtl" />
+              </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>Titre Hero (IT)</label>
+                <input value={settingsForm.hero_title_it || ''} onChange={(e) => updateSetting('hero_title_it', e.target.value)} />
+              </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>Sous-titre Hero (IT)</label>
+                <textarea rows="2" value={settingsForm.hero_subtitle_it || ''} onChange={(e) => updateSetting('hero_subtitle_it', e.target.value)} />
+              </div>
+
               <div className="form-actions" style={{ gridColumn: '1 / -1' }}>
-                <button type="submit" className="btn btn-primary btn-sm">
-                  💾 Enregistrer les paramètres
-                </button>
+                <button type="submit" className="btn btn-primary btn-sm">💾 Enregistrer les paramètres</button>
               </div>
             </form>
-            <p className="muted small" style={{ marginTop: 14 }}>
-              Pour ajouter un autre administrateur : créez l’utilisateur dans Supabase Auth puis exécutez
-              <code>insert into public.admins (user_id) values ('SON_UID');</code>
-            </p>
           </div>
         )}
       </main>
