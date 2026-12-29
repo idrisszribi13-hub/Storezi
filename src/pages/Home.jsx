@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useI18n, LANGS } from '../lib/i18n'
 
 const FLAGS = {
   Italie: '🇮🇹',
@@ -14,30 +15,34 @@ const flagOf = (country) => FLAGS[country] || '🌍'
 const symbolOf = (currency) => (currency === 'TND' ? 'DT' : '€')
 
 const STATUS_META = {
-  pending: { label: 'En attente', icon: '🕒' },
-  confirmed: { label: 'Confirmée', icon: '✅' },
-  picked_up: { label: 'Ramassée', icon: '📦' },
-  in_transit: { label: 'En transit', icon: '🚚' },
-  delivered: { label: 'Livrée', icon: '🏠' },
-  cancelled: { label: 'Annulée', icon: '❌' }
+  pending: { icon: '🕒' },
+  confirmed: { icon: '✅' },
+  picked_up: { icon: '📦' },
+  in_transit: { icon: '🚚' },
+  delivered: { icon: '🏠' },
+  cancelled: { icon: '❌' }
 }
 const TRACK_STEPS = ['pending', 'confirmed', 'picked_up', 'in_transit', 'delivered']
 
 export default function Home() {
+  const { t, lang } = useI18n()
   const [settings, setSettings] = useState({})
   const [tariffs, setTariffs] = useState([])
   const [schedule, setSchedule] = useState([])
+  const [trips, setTrips] = useState([])
   const [loading, setLoading] = useState(true)
 
   const loadData = useCallback(async () => {
-    const [settingsRes, tariffsRes, scheduleRes] = await Promise.all([
+    const [settingsRes, tariffsRes, scheduleRes, tripsRes] = await Promise.all([
       supabase.from('settings').select('*'),
       supabase.from('tariffs').select('*').eq('active', true).order('country', { ascending: true }),
-      supabase.from('schedule').select('*').eq('active', true).order('pickup_date', { ascending: true })
+      supabase.from('schedule').select('*').eq('active', true).order('pickup_date', { ascending: true }),
+      supabase.rpc('get_public_trips')
     ])
     setSettings(Object.fromEntries((settingsRes.data || []).map((x) => [x.key, x.value])))
     setTariffs(tariffsRes.data || [])
     setSchedule(scheduleRes.data || [])
+    setTrips(tripsRes.data || [])
     setLoading(false)
   }, [])
 
@@ -48,13 +53,15 @@ export default function Home() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule' }, loadData)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tariffs' }, loadData)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, loadData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, loadData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, loadData)
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
     }
   }, [loadData])
 
-  if (loading) return <div className="loading-screen">Chargement du site...</div>
+  if (loading) return <div className="loading-screen">{t('order_sending')}</div>
 
   const waNumber = String(settings.whatsapp_number || '27688000000').replace(/\D/g, '')
 
@@ -64,9 +71,10 @@ export default function Home() {
       <Hero settings={settings} tariffs={tariffs} />
       <main>
         <Features />
+        <TripsSection trips={trips} />
         <TariffsSection tariffs={tariffs} />
-        <OrderSection tariffs={tariffs} settings={settings} />
-        <ScheduleSection schedule={schedule} />
+        <OrderSection tariffs={tariffs} trips={trips} settings={settings} />
+        <ScheduleSection schedule={schedule} trips={trips} />
         <TrackSection />
         <ContactSection settings={settings} />
       </main>
@@ -84,7 +92,26 @@ export default function Home() {
   )
 }
 
+function LangSwitcher() {
+  const { lang, setLang } = useI18n()
+  return (
+    <div className="lang-switcher">
+      {LANGS.map((l) => (
+        <button
+          key={l.code}
+          className={lang === l.code ? 'active' : ''}
+          onClick={() => setLang(l.code)}
+          type="button"
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Navbar({ waNumber }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   return (
     <header className="navbar">
@@ -97,11 +124,13 @@ function Navbar({ waNumber }) {
           ☰
         </button>
         <nav className={`nav-links ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
-          <a href="#tarifs">Tarifs</a>
-          <a href="#commander">Commander</a>
-          <a href="#planning">Ramassage</a>
-          <a href="#suivi">Suivi</a>
-          <a href="#contact">Contact</a>
+          <a href="#tarifs">{t('nav_tariffs')}</a>
+          <a href="#commander">{t('nav_order')}</a>
+          <a href="#voyages">{t('nav_trips')}</a>
+          <a href="#planning">{t('nav_schedule')}</a>
+          <a href="#suivi">{t('nav_track')}</a>
+          <a href="#contact">{t('nav_contact')}</a>
+          <LangSwitcher />
           <a className="nav-wa" href={`https://wa.me/${waNumber}`} target="_blank" rel="noreferrer">
             WhatsApp
           </a>
@@ -112,74 +141,90 @@ function Navbar({ waNumber }) {
 }
 
 function Hero({ settings, tariffs }) {
-  const euMin = tariffs.filter((t) => t.direction === 'eu_tn').reduce((m, t) => Math.min(m, Number(t.price_per_kg)), Infinity)
-  const tnMin = tariffs.filter((t) => t.direction === 'tn_eu').reduce((m, t) => Math.min(m, Number(t.price_per_kg)), Infinity)
+  const { t, lang } = useI18n()
+  const euMin = tariffs.filter((x) => x.direction === 'eu_tn').reduce((m, x) => Math.min(m, Number(x.price_per_kg)), Infinity)
+  const tnMin = tariffs.filter((x) => x.direction === 'tn_eu').reduce((m, x) => Math.min(m, Number(x.price_per_kg)), Infinity)
 
   const defaultBg = 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1600&q=80'
   const bgUrl = (settings.hero_image_url || '').trim() || defaultBg
 
-  const overlayStyle = {
-    background: `linear-gradient(120deg, rgba(10, 47, 107, 0.90), rgba(10, 47, 107, 0.72)), url("${bgUrl}") center/cover no-repeat`
-  }
+  const title =
+    (lang === 'ar' && settings.hero_title_ar) ||
+    (lang === 'it' && settings.hero_title_it) ||
+    settings.hero_title ||
+    t('order_title')
+
+  const subtitle =
+    (lang === 'ar' && settings.hero_subtitle_ar) ||
+    (lang === 'it' && settings.hero_subtitle_it) ||
+    settings.hero_subtitle ||
+    t('order_sub')
 
   return (
     <section className="hero" id="top">
-      <div className="hero-overlay" style={overlayStyle} />
+      <div
+        className="hero-overlay"
+        style={{
+          background: `linear-gradient(120deg, rgba(10, 47, 107, 0.90), rgba(10, 47, 107, 0.72)), url("${bgUrl}") center/cover no-repeat`
+        }}
+      />
       <div className="container hero-content">
         <div className="hero-flags">
           🇮🇹 🇫🇷 🇪🇸 🇧🇪 <span>⇄</span> 🇹🇳
         </div>
-        <h1>{settings.hero_title || 'Transport de Marchandises Tunisie ⇄ Europe'}</h1>
-        <p>
-          {settings.hero_subtitle ||
-            "Colis, valises et marchandises entre l'Europe et la Tunisie. Tarifs au kilo, ramassage à domicile selon planning."}
-        </p>
+        <h1>{title}</h1>
+        <p>{subtitle}</p>
         <div className="hero-badges">
-          <span>✅ Aller-Retour</span>
-          <span>⚖️ Tarif au kilo</span>
-          <span>🚚 Ramassage à domicile</span>
-          <span>🔒 Colis suivis</span>
+          <span>✅ {t('hero_badge1')}</span>
+          <span>⚖️ {t('hero_badge2')}</span>
+          <span>🚚 {t('hero_badge3')}</span>
+          <span>🔒 {t('hero_badge4')}</span>
         </div>
         <div className="hero-actions">
           <a className="btn btn-primary" href="#commander">
-            📦 Commander maintenant
+            {t('hero_order')}
           </a>
           <a className="btn btn-outline" href="#planning">
-            📅 Voir le planning
+            {t('hero_planning')}
           </a>
         </div>
         <div className="hero-stats">
           <div className="stat">
             <strong>{isFinite(euMin) ? euMin.toFixed(2) : '4.00'} €</strong>
-            <span>dès / kg Europe ➔ Tunisie</span>
+            <span>{t('stat_eu')}</span>
           </div>
           <div className="stat">
             <strong>{isFinite(tnMin) ? tnMin.toFixed(0) : '12'} DT</strong>
-            <span>dès / kg Tunisie ➔ Europe</span>
+            <span>{t('stat_tn')}</span>
           </div>
           <div className="stat">
             <strong>4+</strong>
-            <span>pays desservis</span>
+            <span>{t('stat_countries')}</span>
           </div>
           <div className="stat">
             <strong>24/7</strong>
-            <span>support WhatsApp</span>
+            <span>{t('stat_support')}</span>
           </div>
         </div>
       </div>
     </section>
   )
 }
+
 function Features() {
+  const { t } = useI18n()
   const items = [
-    { icon: '🚚', title: 'Ramassage à domicile', text: 'Nous récupérons vos colis selon le planning dans les principales villes européennes.' },
-    { icon: '⚖️', title: 'Tarif transparent au kilo', text: 'Vous payez selon le poids réel de votre colis, sans frais cachés.' },
-    { icon: '🔄', title: 'Aller-Retour', text: 'Europe ➔ Tunisie et Tunisie ➔ Europe : colis, valises, pièces auto et plus.' },
-    { icon: '📲', title: 'Suivi & WhatsApp', text: 'Recevez un code de suivi et restez en contact direct avec nous sur WhatsApp.' }
+    { icon: '🚚', title: t('feature1_title'), text: t('feature1_text') },
+    { icon: '⚖️', title: t('feature2_title'), text: t('feature2_text') },
+    { icon: '🔄', title: t('feature3_title'), text: t('feature3_text') },
+    { icon: '📲', title: t('feature4_title'), text: t('feature4_text') }
   ]
   return (
     <section className="section">
       <div className="container">
+        <div className="section-head">
+          <h2>{t('features_title')}</h2>
+        </div>
         <div className="features-grid">
           {items.map((item) => (
             <div className="feature-card" key={item.title}>
@@ -194,43 +239,119 @@ function Features() {
   )
 }
 
-function TariffsSection({ tariffs }) {
-  const eu = tariffs.filter((t) => t.direction === 'eu_tn')
-  const tn = tariffs.filter((t) => t.direction === 'tn_eu')
+function TripsSection({ trips }) {
+  const { t, formatDate } = useI18n()
+  const upcoming = trips.filter((tr) => tr.status !== 'cancelled')
 
   return (
-    <section className="section alt" id="tarifs">
+    <section className="section alt" id="voyages">
       <div className="container">
         <div className="section-head">
-          <span className="eyebrow">Nos tarifs</span>
-          <h2>Des prix clairs au kilogramme</h2>
-          <p>Tarifs indicatifs pouvant évoluer selon le pays et le type de marchandise. Contactez-nous pour un devis exact.</p>
+          <span className="eyebrow">{t('trips_eyebrow')}</span>
+          <h2>{t('trips_title')}</h2>
+          <p>{t('trips_sub')}</p>
+        </div>
+        {upcoming.length === 0 ? (
+          <div className="empty-state">{t('schedule_empty')}</div>
+        ) : (
+          <div className="trips-grid">
+            {upcoming.map((trip) => {
+              const booked = Number(trip.booked_weight || 0)
+              const max = Number(trip.max_weight_kg || 0)
+              const remaining = Math.max(0, max - booked)
+              const pct = max > 0 ? Math.min(100, Math.round((booked / max) * 100)) : 0
+              const full = remaining <= 0
+              return (
+                <div className="trip-card" key={trip.id}>
+                  <div className="trip-head">
+                    <span className="trip-code">{trip.trip_code}</span>
+                    <span className={`badge badge-trip-${trip.status}`}>{t(`trips_status_${trip.status}`)}</span>
+                  </div>
+                  <div className="trip-route">
+                    <div>
+                      <small>{t('trips_from')}</small>
+                      <strong>
+                        {flagOf(trip.country)} {trip.origin_city}
+                      </strong>
+                    </div>
+                    <span className="trip-arrow">➔</span>
+                    <div>
+                      <small>{t('trips_to')}</small>
+                      <strong>{trip.destination_port}</strong>
+                    </div>
+                  </div>
+                  <div className="trip-dates">
+                    <div>
+                      <small>{t('trips_departure')}</small>
+                      <strong>{formatDate(trip.departure_date)}</strong>
+                    </div>
+                    <div>
+                      <small>{t('trips_eta')}</small>
+                      <strong>{formatDate(trip.arrival_eta)}</strong>
+                    </div>
+                  </div>
+                  <div className="capacity-box">
+                    <div className="capacity-labels">
+                      <span>
+                        {t('trips_capacity')}: {booked.toFixed(1)} / {max.toFixed(0)} kg
+                      </span>
+                      <strong>{full ? t('trips_full') : `${t('trips_remaining')}: ${remaining.toFixed(1)} kg`}</strong>
+                    </div>
+                    <div className="capacity-bar">
+                      <div className={`capacity-fill ${full ? 'full' : ''}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                  {trip.notes && <p className="small muted">{trip.notes}</p>}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function TariffsSection({ tariffs }) {
+  const { t } = useI18n()
+  const eu = tariffs.filter((x) => x.direction === 'eu_tn')
+  const tn = tariffs.filter((x) => x.direction === 'tn_eu')
+
+  return (
+    <section className="section" id="tarifs">
+      <div className="container">
+        <div className="section-head">
+          <span className="eyebrow">{t('tariffs_eyebrow')}</span>
+          <h2>{t('tariffs_title')}</h2>
+          <p>{t('tariffs_sub')}</p>
         </div>
         <div className="tariff-columns">
           <div className="tariff-panel eu">
-            <h3>🇪🇺 Europe ➔ 🇹🇳 Tunisie</h3>
+            <h3>🇪🇺 {t('tariffs_eu_tn')}</h3>
             <div className="tariff-grid">
-              {eu.length === 0 && <p>Tarifs en cours de mise à jour.</p>}
-              {eu.map((t) => (
-                <div className="tariff-item" key={t.id}>
+              {eu.map((x) => (
+                <div className="tariff-item" key={x.id}>
                   <span>
-                    {flagOf(t.country)} {t.country}
+                    {flagOf(x.country)} {x.country}
                   </span>
-                  <strong>{Number(t.price_per_kg).toFixed(2)} € / kg</strong>
+                  <strong>
+                    {Number(x.price_per_kg).toFixed(2)} {symbolOf(x.currency)} / kg
+                  </strong>
                 </div>
               ))}
             </div>
           </div>
           <div className="tariff-panel tn">
-            <h3>🇹🇳 Tunisie ➔ 🇪🇺 Europe</h3>
+            <h3>🇹🇳 {t('tariffs_tn_eu')}</h3>
             <div className="tariff-grid">
-              {tn.length === 0 && <p>Tarifs en cours de mise à jour.</p>}
-              {tn.map((t) => (
-                <div className="tariff-item" key={t.id}>
+              {tn.map((x) => (
+                <div className="tariff-item" key={x.id}>
                   <span>
-                    {flagOf(t.country)} {t.country}
+                    {flagOf(x.country)} {x.country}
                   </span>
-                  <strong>{Number(t.price_per_kg).toFixed(2)} DT / kg</strong>
+                  <strong>
+                    {Number(x.price_per_kg).toFixed(2)} {symbolOf(x.currency)} / kg
+                  </strong>
                 </div>
               ))}
             </div>
@@ -241,17 +362,19 @@ function TariffsSection({ tariffs }) {
   )
 }
 
-function OrderSection({ tariffs, settings }) {
+function OrderSection({ tariffs, trips, settings }) {
+  const { t, formatDate } = useI18n()
   const [direction, setDirection] = useState('eu_tn')
   const [country, setCountry] = useState('')
   const [weight, setWeight] = useState(5)
   const [parcelType, setParcelType] = useState('Colis / Carton')
-  const [form, setForm] = useState({ name: '', phone: '', fromCity: '', toCity: '', notes: '' })
+  const [tripId, setTripId] = useState('')
+  const [form, setForm] = useState({ name: '', phone: '', email: '', fromCity: '', toCity: '', notes: '' })
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState(null)
 
-  const countries = useMemo(() => tariffs.filter((t) => t.direction === direction), [tariffs, direction])
+  const countries = useMemo(() => tariffs.filter((x) => x.direction === direction), [tariffs, direction])
 
   useEffect(() => {
     if (countries.length && !countries.some((c) => c.country === country)) {
@@ -259,6 +382,16 @@ function OrderSection({ tariffs, settings }) {
     }
     if (!countries.length) setCountry('')
   }, [countries, country])
+
+  const matchingTrips = useMemo(() => {
+    return trips.filter((tr) => {
+      if (tr.status === 'cancelled' || tr.status === 'completed') return false
+      if (direction === 'eu_tn') return tr.country === country && tr.origin_city
+      return tr.destination_port
+    })
+  }, [trips, country, direction])
+
+  const selectedTrip = matchingTrips.find((tr) => tr.id === tripId) || null
 
   const selected = countries.find((c) => c.country === country)
   const pricePerKg = selected ? Number(selected.price_per_kg) : 0
@@ -273,10 +406,10 @@ function OrderSection({ tariffs, settings }) {
   async function submitOrder(e) {
     e.preventDefault()
     setError('')
-    if (!country || !selected) return setError('Veuillez choisir un pays et une direction disponibles.')
-    if (!form.name.trim() || !form.phone.trim()) return setError('Veuillez renseigner votre nom et votre téléphone.')
-    if (!form.fromCity.trim() || !form.toCity.trim()) return setError('Veuillez indiquer les villes de départ et d’arrivée.')
-    if (!(numericWeight > 0)) return setError('Veuillez entrer un poids valide (kg).')
+    if (!country || !selected) return setError(t('required_fields'))
+    if (!form.name.trim() || !form.phone.trim()) return setError(t('required_fields'))
+    if (!form.fromCity.trim() || !form.toCity.trim()) return setError(t('required_fields'))
+    if (!(numericWeight > 0)) return setError(t('invalid_weight'))
 
     setSubmitting(true)
     const tracking = 'SUB-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90)
@@ -284,6 +417,7 @@ function OrderSection({ tariffs, settings }) {
       tracking_code: tracking,
       customer_name: form.name.trim(),
       phone: form.phone.trim(),
+      email: form.email.trim() || null,
       direction,
       country,
       from_city: form.fromCity.trim(),
@@ -293,47 +427,45 @@ function OrderSection({ tariffs, settings }) {
       estimated_price: Number(estimated.toFixed(2)),
       currency,
       status: 'pending',
+      trip_id: tripId || null,
       notes: form.notes.trim() || null
     }
     const { data, error: insertError } = await supabase.from('orders').insert(payload).select().single()
     setSubmitting(false)
-    if (insertError) {
-      setError("Erreur lors de l'envoi : " + insertError.message)
-      return
-    }
+    if (insertError) return setError(t('sending_error') + insertError.message)
     setResult(data)
   }
 
   if (result) {
     const waMsg = `Bonjour, je viens de passer une commande.
 📦 Code: ${result.tracking_code}
-🌍 ${result.country} (${result.direction === 'eu_tn' ? 'Europe ➔ Tunisie' : 'Tunisie ➔ Europe'})
+🌍 ${result.country}
 ⚖️ ${result.weight_kg} kg
 💰 ${Number(result.estimated_price).toFixed(2)} ${symbolOf(result.currency)}
 📍 ${result.from_city} ➔ ${result.to_city}`
     const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMsg)}`
 
     return (
-      <section className="section" id="commander">
+      <section className="section alt" id="commander">
         <div className="container">
           <div className="result-card">
             <div className="result-icon">🎉</div>
-            <h2>Demande enregistrée !</h2>
-            <p>Voici votre code de suivi, conservez-le précieusement :</p>
+            <h2>{t('order_success_title')}</h2>
+            <p>{t('order_success_text')}</p>
             <div className="tracking-big">{result.tracking_code}</div>
-            <p className="muted">Notre équipe vous contactera sur WhatsApp pour confirmer le ramassage et le paiement.</p>
+            <p className="muted">{t('order_success_contact')}</p>
             <div className="result-actions">
               <a className="btn btn-wa" href={waUrl} target="_blank" rel="noreferrer">
-                💬 Confirmer sur WhatsApp
+                {t('order_wa_confirm')}
               </a>
               <button
                 className="btn btn-outline-dark"
                 onClick={() => {
                   setResult(null)
-                  setForm({ name: '', phone: '', fromCity: '', toCity: '', notes: '' })
+                  setForm({ name: '', phone: '', email: '', fromCity: '', toCity: '', notes: '' })
                 }}
               >
-                ➕ Nouvelle commande
+                {t('order_new')}
               </button>
             </div>
           </div>
@@ -343,104 +475,128 @@ function OrderSection({ tariffs, settings }) {
   }
 
   return (
-    <section className="section" id="commander">
+    <section className="section alt" id="commander">
       <div className="container">
         <div className="section-head">
-          <span className="eyebrow">Commander</span>
-          <h2>Envoyez votre colis en quelques clics</h2>
-          <p>Remplissez le formulaire ci-dessous. Le prix est calculé automatiquement selon le poids et le pays.</p>
+          <span className="eyebrow">{t('order_eyebrow')}</span>
+          <h2>{t('order_title')}</h2>
+          <p>{t('order_sub')}</p>
         </div>
         <div className="order-layout">
           <form className="form-card" onSubmit={submitOrder}>
-            <h3>1. Votre trajet & colis</h3>
+            <h3>{t('order_step1')}</h3>
             <div className="form-grid">
               <div className="field">
-                <label>Direction</label>
+                <label>{t('order_direction')}</label>
                 <select value={direction} onChange={(e) => setDirection(e.target.value)}>
-                  <option value="eu_tn">Europe ➔ Tunisie</option>
-                  <option value="tn_eu">Tunisie ➔ Europe</option>
+                  <option value="eu_tn">{t('order_eu_tn')}</option>
+                  <option value="tn_eu">{t('order_tn_eu')}</option>
                 </select>
               </div>
               <div className="field">
-                <label>Pays</label>
+                <label>{t('order_country')}</label>
                 <select value={country} onChange={(e) => setCountry(e.target.value)}>
                   {countries.map((c) => (
                     <option key={c.id} value={c.country}>
                       {flagOf(c.country)} {c.country}
                     </option>
                   ))}
-                  {!countries.length && <option value="">Aucun tarif disponible</option>}
+                  {!countries.length && <option value="">—</option>}
                 </select>
               </div>
               <div className="field">
-                <label>Poids (kg)</label>
+                <label>{t('order_weight')}</label>
                 <input type="number" min="0.5" step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)} required />
               </div>
               <div className="field">
-                <label>Type de colis</label>
+                <label>{t('order_type')}</label>
                 <select value={parcelType} onChange={(e) => setParcelType(e.target.value)}>
-                  <option>Colis / Carton</option>
-                  <option>Valise</option>
-                  <option>Pièces auto</option>
-                  <option>Électroménager / Électronique</option>
-                  <option>Documents</option>
-                  <option>Autre</option>
+                  <option value="Colis / Carton">{t('order_type_colis')}</option>
+                  <option value="Valise">{t('order_type_valise')}</option>
+                  <option value="Pièces auto">{t('order_type_auto')}</option>
+                  <option value="Électroménager / Électronique">{t('order_type_electro')}</option>
+                  <option value="Documents">{t('order_type_docs')}</option>
+                  <option value="Autre">{t('order_type_other')}</option>
+                </select>
+              </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>{t('order_trip')}</label>
+                <select value={tripId} onChange={(e) => setTripId(e.target.value)}>
+                  <option value="">{t('order_trip_none')}</option>
+                  {matchingTrips.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.trip_code} — {tr.origin_city} ➔ {tr.destination_port} ({formatDate(tr.departure_date)}) — ETA {formatDate(tr.arrival_eta)}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
-            <h3>2. Vos coordonnées</h3>
+            <h3>{t('order_step2')}</h3>
             <div className="form-grid">
               <div className="field">
-                <label>Nom complet *</label>
-                <input value={form.name} onChange={update('name')} placeholder="Ex: Mohamed Ben Ali" required />
+                <label>{t('order_name')}</label>
+                <input value={form.name} onChange={update('name')} required />
               </div>
               <div className="field">
-                <label>Téléphone / WhatsApp *</label>
-                <input value={form.phone} onChange={update('phone')} placeholder="Ex: +216 12 345 678" required />
+                <label>{t('order_phone')}</label>
+                <input value={form.phone} onChange={update('phone')} placeholder="+216 ..." required />
               </div>
               <div className="field">
-                <label>Ville de départ *</label>
-                <input value={form.fromCity} onChange={update('fromCity')} placeholder="Ex: Como" required />
+                <label>{t('order_email')}</label>
+                <input type="email" value={form.email} onChange={update('email')} placeholder="email@exemple.com" />
               </div>
               <div className="field">
-                <label>Ville d’arrivée *</label>
-                <input value={form.toCity} onChange={update('toCity')} placeholder="Ex: Sousse" required />
+                <label>{t('order_from')}</label>
+                <input value={form.fromCity} onChange={update('fromCity')} placeholder="Como" required />
               </div>
-            </div>
-            <div className="field">
-              <label>Notes (optionnel)</label>
-              <textarea rows="2" value={form.notes} onChange={update('notes')} placeholder="Détails supplémentaires, adresse de ramassage..." />
+              <div className="field">
+                <label>{t('order_to')}</label>
+                <input value={form.toCity} onChange={update('toCity')} placeholder="Sousse" required />
+              </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>{t('order_notes')}</label>
+                <textarea rows="2" value={form.notes} onChange={update('notes')} />
+              </div>
             </div>
             {error && <div className="alert-error">⚠️ {error}</div>}
             <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>
-              {submitting ? 'Envoi en cours...' : '📦 Envoyer ma demande'}
+              {submitting ? t('order_sending') : t('order_submit')}
             </button>
           </form>
 
           <aside className="summary-card">
-            <h3>Récapitulatif</h3>
+            <h3>{t('order_summary')}</h3>
             <div className="summary-row">
-              <span>Trajet</span>
-              <strong>{direction === 'eu_tn' ? 'Europe ➔ Tunisie' : 'Tunisie ➔ Europe'}</strong>
+              <span>{t('order_sum_trip')}</span>
+              <strong>{direction === 'eu_tn' ? t('order_eu_tn') : t('order_tn_eu')}</strong>
             </div>
             <div className="summary-row">
-              <span>Pays</span>
+              <span>{t('order_sum_country')}</span>
               <strong>{country ? `${flagOf(country)} ${country}` : '—'}</strong>
             </div>
             <div className="summary-row">
-              <span>Poids</span>
+              <span>{t('order_sum_weight')}</span>
               <strong>{numericWeight || 0} kg</strong>
             </div>
             <div className="summary-row">
-              <span>Tarif</span>
+              <span>{t('order_sum_rate')}</span>
               <strong>{pricePerKg ? `${pricePerKg.toFixed(2)} ${symbol} / kg` : '—'}</strong>
             </div>
+            <div className="summary-row">
+              <span>{t('order_sum_eta')}</span>
+              <strong>
+                {selectedTrip?.arrival_eta
+                  ? formatDate(selectedTrip.arrival_eta)
+                  : matchingTrips[0]?.arrival_eta
+                    ? formatDate(matchingTrips[0].arrival_eta)
+                    : '—'}
+              </strong>
+            </div>
             <div className="summary-total">
-              <span>Prix estimé</span>
+              <span>{t('order_sum_total')}</span>
               <strong>{estimated ? `${estimated.toFixed(2)} ${symbol}` : '—'}</strong>
             </div>
-            <p className="muted small">Le prix final peut être ajusté après pesée réelle du colis. Le paiement est confirmé directement avec notre équipe.</p>
-            <div className="summary-note">🔒 Aucun paiement en ligne. Nous vous contactons pour valider.</div>
+            <p className="muted small">{t('order_disclaimer')}</p>
           </aside>
         </div>
       </div>
@@ -448,7 +604,8 @@ function OrderSection({ tariffs, settings }) {
   )
 }
 
-function ScheduleSection({ schedule }) {
+function ScheduleSection({ schedule, trips }) {
+  const { t, formatDate } = useI18n()
   const [query, setQuery] = useState('')
 
   const filtered = useMemo(() => {
@@ -475,30 +632,35 @@ function ScheduleSection({ schedule }) {
     return { day, month, tag, past: diff < 0 }
   }
 
+  function etaForItem(item) {
+    const match = trips.find(
+      (tr) =>
+        tr.status !== 'cancelled' &&
+        tr.country?.toLowerCase() === item.country?.toLowerCase() &&
+        tr.departure_date >= item.pickup_date
+    )
+    return match?.arrival_eta || null
+  }
+
   return (
-    <section className="section alt" id="planning">
+    <section className="section" id="planning">
       <div className="container">
         <div className="section-head">
-          <span className="eyebrow">Planning de ramassage</span>
-          <h2>Quand passons-nous dans votre ville ?</h2>
-          <p>Le planning est mis à jour régulièrement par notre équipe. Cherchez votre ville ou pays pour trouver la prochaine date.</p>
+          <span className="eyebrow">{t('schedule_eyebrow')}</span>
+          <h2>{t('schedule_title')}</h2>
+          <p>{t('schedule_sub')}</p>
         </div>
         <div className="schedule-toolbar">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="🔍 Rechercher une ville ou un pays (ex: Como, Milan, Belgique...)"
-          />
-          <span className="count-badge">{filtered.length} ville(s)</span>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('schedule_search')} />
+          <span className="count-badge">{filtered.length}</span>
         </div>
         {filtered.length === 0 ? (
-          <div className="empty-state">
-            Aucune ville trouvée pour « {query} ». Contactez-nous sur WhatsApp pour organiser un ramassage.
-          </div>
+          <div className="empty-state">{t('schedule_empty')}</div>
         ) : (
           <div className="schedule-grid">
             {filtered.map((item) => {
               const info = dateInfo(item.pickup_date)
+              const eta = etaForItem(item)
               return (
                 <div className={`schedule-card ${info.past ? 'past' : ''}`} key={item.id}>
                   <div className="date-badge">
@@ -514,11 +676,11 @@ function ScheduleSection({ schedule }) {
                     </div>
                     <h3>{item.city}</h3>
                     <p>
-                      ➜ Destination : <strong>{item.destination}</strong>
+                      ➜ {t('schedule_destination')} : <strong>{item.destination}</strong>
                     </p>
-                    {item.end_date && (
-                      <p className="small">
-                        Jusqu’au {new Date(item.end_date + 'T00:00:00').toLocaleDateString('fr-FR')}
+                    {eta && (
+                      <p className="small eta-line">
+                        🚚 {t('schedule_eta_trip')} : <strong>{formatDate(eta)}</strong>
                       </p>
                     )}
                     {item.notes && <p className="small muted">{item.notes}</p>}
@@ -528,15 +690,14 @@ function ScheduleSection({ schedule }) {
             })}
           </div>
         )}
-        <div className="schedule-note">
-          📌 Les dates peuvent changer selon les conditions de transport. Confirmez toujours avec nous sur WhatsApp avant de préparer votre colis.
-        </div>
+        <div className="schedule-note">📌 {t('schedule_note')}</div>
       </div>
     </section>
   )
 }
 
 function TrackSection() {
+  const { t, formatDate } = useI18n()
   const [code, setCode] = useState('')
   const [loadingTrack, setLoadingTrack] = useState(false)
   const [result, setResult] = useState(null)
@@ -544,14 +705,14 @@ function TrackSection() {
 
   async function search(e) {
     e.preventDefault()
-    if (!code.trim()) return setError('Veuillez entrer votre code de suivi.')
+    if (!code.trim()) return setError(t('required_fields'))
     setLoadingTrack(true)
     setError('')
     setResult(null)
     const { data, error: rpcError } = await supabase.rpc('track_order', { p_code: code.trim() })
     setLoadingTrack(false)
-    if (rpcError) return setError('Erreur : ' + rpcError.message)
-    if (!data || data.length === 0) return setError('Aucune commande trouvée avec ce code. Vérifiez le code ou contactez-nous.')
+    if (rpcError) return setError(t('sending_error') + rpcError.message)
+    if (!data || data.length === 0) return setError(t('track_not_found'))
     setResult(data[0])
   }
 
@@ -563,15 +724,15 @@ function TrackSection() {
     <section className="section" id="suivi">
       <div className="container">
         <div className="section-head">
-          <span className="eyebrow">Suivi de colis</span>
-          <h2>Où est mon colis ?</h2>
-          <p>Entrez votre code de suivi reçu lors de la commande pour connaître l’état de votre envoi.</p>
+          <span className="eyebrow">{t('track_eyebrow')}</span>
+          <h2>{t('track_title')}</h2>
+          <p>{t('track_sub')}</p>
         </div>
         <div className="track-card">
           <form className="track-form" onSubmit={search}>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ex: SUB-12345678" />
+            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="SUB-12345678" />
             <button className="btn btn-primary" type="submit" disabled={loadingTrack}>
-              {loadingTrack ? 'Recherche...' : '🔍 Suivre'}
+              {loadingTrack ? t('track_searching') : t('track_search')}
             </button>
           </form>
           {error && <div className="alert-error" style={{ marginTop: 14 }}>⚠️ {error}</div>}
@@ -580,12 +741,12 @@ function TrackSection() {
               <div className="track-status-banner">
                 <span>{meta.icon}</span>
                 <div>
-                  <small>Statut actuel</small>
-                  <strong>{meta.label}</strong>
+                  <small>{t('track_current')}</small>
+                  <strong>{t(`status_${result.status}`)}</strong>
                 </div>
               </div>
               {cancelled ? (
-                <div className="alert-error">Cette commande a été annulée. Contactez-nous pour plus d'informations.</div>
+                <div className="alert-error">{t('track_cancelled')}</div>
               ) : (
                 <div className="timeline">
                   {TRACK_STEPS.map((step, idx) => {
@@ -595,40 +756,47 @@ function TrackSection() {
                     return (
                       <div className={`timeline-step ${done ? 'done' : ''} ${current ? 'current' : ''}`} key={step}>
                         <div className="step-circle">{sm.icon}</div>
-                        <span>{sm.label}</span>
+                        <span>{t(`status_${step}`)}</span>
                       </div>
                     )
                   })}
                 </div>
               )}
+              {result.trip_code && (
+                <div className="trip-track-box">
+                  🚚 {t('track_trip')} : <strong>{result.trip_code}</strong>
+                  {result.trip_departure && ` — ${t('trips_departure')}: ${formatDate(result.trip_departure)}`}
+                  {result.trip_eta && ` — ${t('trips_eta')}: ${formatDate(result.trip_eta)}`}
+                </div>
+              )}
               <div className="details-grid">
                 <div>
-                  <span>Code de suivi</span>
+                  <span>Code</span>
                   <strong>{result.tracking_code}</strong>
                 </div>
                 <div>
-                  <span>Trajet</span>
+                  <span>{t('order_sum_trip')}</span>
                   <strong>
                     {result.from_city} ➔ {result.to_city}
                   </strong>
                 </div>
                 <div>
-                  <span>Pays</span>
+                  <span>{t('order_sum_country')}</span>
                   <strong>
                     {flagOf(result.country)} {result.country}
                   </strong>
                 </div>
                 <div>
-                  <span>Poids</span>
+                  <span>{t('order_sum_weight')}</span>
                   <strong>{Number(result.weight_kg)} kg</strong>
                 </div>
                 <div>
-                  <span>Type de colis</span>
+                  <span>{t('order_type')}</span>
                   <strong>{result.parcel_type || '—'}</strong>
                 </div>
                 <div>
-                  <span>Date de création</span>
-                  <strong>{new Date(result.created_at).toLocaleDateString('fr-FR')}</strong>
+                  <span>Date</span>
+                  <strong>{formatDate(result.created_at?.slice(0, 10))}</strong>
                 </div>
               </div>
             </div>
@@ -640,6 +808,7 @@ function TrackSection() {
 }
 
 function ContactSection({ settings }) {
+  const { t } = useI18n()
   const [form, setForm] = useState({ name: '', phone: '', content: '' })
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
@@ -648,7 +817,7 @@ function ContactSection({ settings }) {
   async function submit(e) {
     e.preventDefault()
     setError('')
-    if (!form.name.trim() || !form.content.trim()) return setError('Veuillez remplir votre nom et votre message.')
+    if (!form.name.trim() || !form.content.trim()) return setError(t('required_fields'))
     setStatus('sending')
     const { error: err } = await supabase.from('messages').insert({
       name: form.name.trim(),
@@ -668,57 +837,57 @@ function ContactSection({ settings }) {
     <section className="section alt" id="contact">
       <div className="container">
         <div className="section-head">
-          <span className="eyebrow">Contact</span>
-          <h2>Une question ? Écrivez-nous</h2>
-          <p>Nous répondons rapidement sur WhatsApp ou directement via le formulaire.</p>
+          <span className="eyebrow">{t('contact_eyebrow')}</span>
+          <h2>{t('contact_title')}</h2>
+          <p>{t('contact_sub')}</p>
         </div>
         <div className="contact-layout">
           {status === 'sent' ? (
             <div className="form-card">
               <div className="result-icon">✅</div>
-              <h3>Message envoyé !</h3>
-              <p>Merci de nous avoir contactés. Nous vous répondrons dans les plus brefs délais.</p>
+              <h3>{t('contact_sent_title')}</h3>
+              <p>{t('contact_sent_text')}</p>
               <button className="btn btn-outline-dark" onClick={() => setStatus('idle')}>
-                Envoyer un autre message
+                {t('contact_again')}
               </button>
             </div>
           ) : (
             <form className="form-card" onSubmit={submit}>
               <div className="form-grid">
                 <div className="field">
-                  <label>Nom complet *</label>
+                  <label>{t('contact_name')}</label>
                   <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                 </div>
                 <div className="field">
-                  <label>Téléphone / WhatsApp</label>
+                  <label>{t('contact_phone')}</label>
                   <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                 </div>
               </div>
               <div className="field">
-                <label>Votre message *</label>
+                <label>{t('contact_msg')}</label>
                 <textarea rows="4" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} required />
               </div>
               {error && <div className="alert-error">⚠️ {error}</div>}
               <button className="btn btn-primary" type="submit" disabled={status === 'sending'}>
-                {status === 'sending' ? 'Envoi...' : '✉️ Envoyer le message'}
+                {status === 'sending' ? t('order_sending') : t('contact_send')}
               </button>
             </form>
           )}
           <div className="contact-info">
-            <h3>Parlons de votre colis</h3>
-            <p>Notre équipe répond rapidement sur WhatsApp ou par message.</p>
+            <h3>{t('contact_side_title')}</h3>
+            <p>{t('contact_side_text')}</p>
             <a
               className="btn btn-wa btn-block"
               href={`https://wa.me/${waNumber}?text=${encodeURIComponent('Bonjour, je souhaite un devis pour un colis.')}`}
               target="_blank"
               rel="noreferrer"
             >
-              💬 Discuter sur WhatsApp
+              {t('contact_side_btn')}
             </a>
             <ul>
-              <li>✅ Devis rapide au kilo</li>
-              <li>✅ Ramassage selon planning</li>
-              <li>✅ Suivi de colis</li>
+              <li>✅ {t('hero_badge2')}</li>
+              <li>✅ {t('hero_badge3')}</li>
+              <li>✅ {t('hero_badge4')}</li>
             </ul>
           </div>
         </div>
@@ -728,6 +897,7 @@ function ContactSection({ settings }) {
 }
 
 function Footer() {
+  const { t } = useI18n()
   return (
     <footer className="footer">
       <div className="container footer-grid">
@@ -735,25 +905,27 @@ function Footer() {
           <div className="logo footer-logo">
             SUB<span>WAY</span>
           </div>
-          <p>Transport de marchandises et colis entre la Tunisie et l’Europe. Rapide, fiable et à prix transparent.</p>
+          <p>{t('footer_desc')}</p>
         </div>
         <div>
-          <h4>Navigation</h4>
-          <a href="#tarifs">Tarifs</a>
-          <a href="#commander">Commander</a>
-          <a href="#planning">Planning ramassage</a>
-          <a href="#suivi">Suivi de colis</a>
+          <h4>{t('footer_nav')}</h4>
+          <a href="#tarifs">{t('nav_tariffs')}</a>
+          <a href="#voyages">{t('nav_trips')}</a>
+          <a href="#commander">{t('nav_order')}</a>
+          <a href="#planning">{t('nav_schedule')}</a>
+          <a href="#suivi">{t('nav_track')}</a>
         </div>
         <div>
-          <h4>Contact</h4>
-          <p>📲 WhatsApp : disponible 24/7</p>
-          <p>✉️ contact@subway-transport.tn</p>
+          <h4>{t('footer_contact')}</h4>
+          <p>📲 WhatsApp 24/7</p>
           <a href="/admin" className="admin-link">
-            🔐 Espace administrateur
+            {t('footer_admin')}
           </a>
         </div>
       </div>
-      <div className="container footer-bottom">© {new Date().getFullYear()} SUBWAY Transport — Tous droits réservés.</div>
+      <div className="container footer-bottom">
+        © {new Date().getFullYear()} SUBWAY Transport — {t('footer_rights')}
+      </div>
     </footer>
   )
 }
