@@ -115,9 +115,16 @@ function Hero({ settings, tariffs }) {
   const euMin = tariffs.filter((t) => t.direction === 'eu_tn').reduce((m, t) => Math.min(m, Number(t.price_per_kg)), Infinity)
   const tnMin = tariffs.filter((t) => t.direction === 'tn_eu').reduce((m, t) => Math.min(m, Number(t.price_per_kg)), Infinity)
 
+  const defaultBg = 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1600&q=80'
+  const bgUrl = (settings.hero_image_url || '').trim() || defaultBg
+
+  const overlayStyle = {
+    background: `linear-gradient(120deg, rgba(10, 47, 107, 0.90), rgba(10, 47, 107, 0.72)), url("${bgUrl}") center/cover no-repeat`
+  }
+
   return (
     <section className="hero" id="top">
-      <div className="hero-overlay" />
+      <div className="hero-overlay" style={overlayStyle} />
       <div className="container hero-content">
         <div className="hero-flags">
           🇮🇹 🇫🇷 🇪🇸 🇧🇪 <span>⇄</span> 🇹🇳
@@ -163,7 +170,6 @@ function Hero({ settings, tariffs }) {
     </section>
   )
 }
-
 function Features() {
   const items = [
     { icon: '🚚', title: 'Ramassage à domicile', text: 'Nous récupérons vos colis selon le planning dans les principales villes européennes.' },
