@@ -932,3 +932,151 @@ html[lang="ar"] body {
   .trips-grid { grid-template-columns: 1fr; }
   .nav-links .lang-switcher { align-self: flex-start; }
 }
+/* ===== MODERN UI UPGRADE (ImpactGo-style) ===== */
+:root {
+  --blue: #2563eb;
+  --blue-light: #3b82f6;
+  --blue-glow: rgba(37, 99, 235, 0.35);
+  --dark-bg: #060a14;
+  --dark-card: rgba(15, 23, 42, 0.72);
+  --dark-border: rgba(148, 163, 184, 0.16);
+  --dark-text: #e2e8f0;
+  --dark-muted: #94a3b8;
+  --gradient-blue: linear-gradient(135deg, #2563eb, #06b6d4);
+}
+
+/* تفعيل الوضع الداكن عند وجود data-theme="dark" على <html> */
+html[data-theme="dark"] body {
+  background: var(--dark-bg);
+  color: var(--dark-text);
+}
+
+html[data-theme="dark"] .navbar {
+  background: rgba(6, 10, 20, 0.85);
+  border-bottom-color: var(--dark-border);
+}
+
+html[data-theme="dark"] .nav-links a { color: var(--dark-text); }
+
+html[data-theme="dark"] .section.alt { background: #0a1120; }
+
+html[data-theme="dark"] .feature-card,
+html[data-theme="dark"] .form-card,
+html[data-theme="dark"] .schedule-card,
+html[data-theme="dark"] .trip-card,
+html[data-theme="dark"] .track-card,
+html[data-theme="dark"] .result-card,
+html[data-theme="dark"] .admin-card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .message-card {
+  background: var(--dark-card);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background: rgba(15, 23, 42, 0.6);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+}
+
+html[data-theme="dark"] .feature-card h3,
+html[data-theme="dark"] .section-head h2,
+html[data-theme="dark"] .schedule-info h3,
+html[data-theme="dark"] .trip-code,
+html[data-theme="dark"] .admin-header h1,
+html[data-theme="dark"] .admin-card h3 {
+  color: var(--dark-text);
+}
+
+/* ===== حركات الظهور التدريجي (Reveal on scroll) ===== */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== بطاقات بتوهج أزرق ===== */
+.feature-card,
+.trip-card,
+.schedule-card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.feature-card:hover,
+.trip-card:hover,
+.schedule-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25), 0 18px 40px rgba(37, 99, 235, 0.18);
+}
+
+/* ===== خلفية متحركة للهيرو ===== */
+.hero-overlay {
+  animation: heroPan 22s ease-in-out infinite alternate;
+}
+@keyframes heroPan {
+  0%   { background-position: 0% 50%, center; }
+  100% { background-position: 100% 50%, center; }
+}
+
+/* ===== أزرار عائمة (Theme + WhatsApp + Scroll top) ===== */
+.fab {
+  position: fixed;
+  bottom: 20px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  color: white;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+  z-index: 95;
+  transition: transform 0.2s;
+}
+.fab:hover { transform: scale(1.08); }
+.fab-theme { left: 20px; background: var(--blue); }
+.fab-top { right: 20px; background: rgba(37, 99, 235, 0.9); }
+
+/* ===== عنوان Hero متدرج ===== */
+.hero h1 .grad-text,
+.grad-text {
+  background: linear-gradient(90deg, #60a5fa, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ===== شريط علوي زجاجي متحرك ===== */
+.eyebrow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(37, 99, 235, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #60a5fa;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.eyebrow-pill::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue-light);
+  box-shadow: 0 0 12px var(--blue-light);
+}
