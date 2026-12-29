@@ -742,9 +742,8 @@ tr:hover td { background: #f8fafc; }
   .field-check label { margin-top: 0; }
   .hero { padding: 70px 0 50px; }
 }
-/* ===== RTL & Arabic font ===== */
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
 
+/* ===== RTL & Arabic font ===== */
 [dir="rtl"] body,
 html[lang="ar"] body {
   font-family: 'Cairo', 'Poppins', system-ui, sans-serif;
