@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom'
 
 export default function FloatingButtons() {
   const { pathname } = useLocation()
-
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem('subway_theme') === 'dark'
@@ -11,7 +10,6 @@ export default function FloatingButtons() {
       return false
     }
   })
-
   const [showTop, setShowTop] = useState(false)
 
   useEffect(() => {
