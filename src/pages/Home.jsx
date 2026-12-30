@@ -123,8 +123,7 @@ function Navbar({ waNumber }) {
     <header className="navbar">
       <div className="container navbar-inner">
         <a href="#top" className="logo" onClick={() => setOpen(false)}>
-          SUB<span>WAY</span>
-          <small>Transport</small>
+          <img src="/subway_header_logo.png" alt="SUBWAY Transport" className="logo-img" />
         </a>
         <button className="burger" onClick={() => setOpen(!open)} aria-label="Menu">
           ☰
