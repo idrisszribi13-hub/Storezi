@@ -74,7 +74,6 @@ export default function Home() {
       <Hero settings={settings} tariffs={tariffs} />
       <main>
         <Features />
-        <HowItWorks />
         <WhyUs />
         <TripsSection trips={trips} />
         <TariffsSection tariffs={tariffs} />
@@ -932,9 +931,6 @@ function Footer() {
         <div>
           <h4>{t('footer_contact')}</h4>
           <p>📲 WhatsApp 24/7</p>
-          <a href="/admin" className="admin-link">
-            {t('footer_admin')}
-          </a>
         </div>
       </div>
       <div className="container footer-bottom">
