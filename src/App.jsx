@@ -1,3 +1,13 @@
-export default function App() {
-  return <h1 style={{ padding: 40 }}>OK - React works</h1>
-}
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App'
+import { LanguageProvider } from './lib/i18n'
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <LanguageProvider>
+      <App />
+    </LanguageProvider>
+  </React.StrictMode>
+)
