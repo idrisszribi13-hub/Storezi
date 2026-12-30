@@ -4,7 +4,6 @@ import { useI18n, LANGS } from '../lib/i18n'
 import Gallery from '../components/Gallery'
 import TikTokVideos from '../components/TikTokVideos'
 import WhyUs from '../components/WhyUs'
-import HowItWorks from '../components/HowitWorks'
 
 const FLAGS = {
   Italie: '🇮🇹',
