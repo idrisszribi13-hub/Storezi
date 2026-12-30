@@ -26,7 +26,9 @@ export default function Gallery() {
       setLoading(false)
     }
     load()
-    return () => { mounted = false }
+    return () => {
+      mounted = false
+    }
   }, [])
 
   const scrollTo = (index) => {
@@ -62,36 +64,38 @@ export default function Gallery() {
   if (loading || !images.length) return null
 
   return (
-    <section className="section gallery-section reveal">
-      <div className="section-head">
-        <span className="eyebrow-pill">Nos actualités</span>
-        <h2>Derniers <span className="grad-text">envois & mises à jour</span></h2>
-        <p>Photos réelles de nos colis, voyages et actualités.</p>
-      </div>
-
-      <div className="gallery-wrap">
-        <button className="gallery-arrow left" onClick={prev} aria-label="Précédent">←</button>
-
-        <div className="gallery-track" ref={trackRef} onScroll={handleScroll}>
-          {images.map((src, i) => (
-            <div className={`gallery-card ${i === activeIndex ? 'active' : ''}`} key={i}>
-              <img src={src} alt={`Actualité ${i + 1}`} loading="lazy" />
-            </div>
-          ))}
+    <section className="section gallery-section">
+      <div className="container">
+        <div className="section-head">
+          <span className="eyebrow-pill">Nos actualités</span>
+          <h2>Derniers <span className="grad-text">envois & mises à jour</span></h2>
+          <p>Photos réelles de nos colis, voyages et actualités.</p>
         </div>
 
-        <button className="gallery-arrow right" onClick={next} aria-label="Suivant">→</button>
-      </div>
+        <div className="gallery-wrap">
+          <button className="gallery-arrow left" onClick={prev} aria-label="Précédent">←</button>
 
-      <div className="gallery-dots">
-        {images.map((_, i) => (
-          <button
-            key={i}
-            className={i === activeIndex ? 'active' : ''}
-            onClick={() => scrollTo(i)}
-            aria-label={`Aller à l'image ${i + 1}`}
-          />
-        ))}
+          <div className="gallery-track" ref={trackRef} onScroll={handleScroll}>
+            {images.map((src, i) => (
+              <div className={`gallery-card ${i === activeIndex ? 'active' : ''}`} key={i}>
+                <img src={src} alt={`Actualité ${i + 1}`} loading="lazy" />
+              </div>
+            ))}
+          </div>
+
+          <button className="gallery-arrow right" onClick={next} aria-label="Suivant">→</button>
+        </div>
+
+        <div className="gallery-dots">
+          {images.map((_, i) => (
+            <button
+              key={i}
+              className={i === activeIndex ? 'active' : ''}
+              onClick={() => scrollTo(i)}
+              aria-label={`Aller à l'image ${i + 1}`}
+            />
+          ))}
+        </div>
       </div>
     </section>
   )
