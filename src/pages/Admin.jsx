@@ -231,90 +231,99 @@ export default function Admin() {
     alert('✅ Image de fond mise à jour !')
     loadAll()
   }
-  <div className="field" style={{ gridColumn: '1 / -1' }}>
-  <label>🖼️ Galerie d’actualités (images multiples)</label>
-  <input
-    type="file"
-    accept="image/*"
-    multiple
-    onChange={handleGalleryUpload}
-    disabled={uploadingHero}
-    style={{ maxWidth: 300, padding: 6, background: '#fff' }}
-  />
-  {uploadingHero && <span className="small muted">Téléversement...</span>}
 
-  {(() => {
-    let imgs = []
-    try { imgs = JSON.parse(settingsForm.gallery_images || '[]') } catch {}
-    if (!imgs.length) return <div className="small muted" style={{ marginTop: 8 }}>Aucune image.</div>
-    return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-        {imgs.map((src, i) => (
-          <div key={i} style={{ position: 'relative' }}>
-            <img
-              src={src}
-              alt=""
-              style={{ width: 110, height: 80, objectFit: 'cover', borderRadius: 8, border: '1px solid #e2e8f0' }}
-            />
-            <button
-              type="button"
-              onClick={() => removeGalleryImage(i)}
-              style={{
-                position: 'absolute', top: -6, right: -6,
-                background: '#dc2626', color: 'white', border: 'none',
-                borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', fontSize: 12
-              }}
-              title="Supprimer"
-            >✕</button>
-          </div>
-        ))}
-      </div>
-    )
-  })()}
-</div>
+  // ===== Gallery upload / remove =====
+  async function handleGalleryUpload(e) {
+    const files = Array.from(e.target.files || [])
+    if (!files.length) return
+    setUploadingHero(true)
+    const uploadedUrls = []
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue
+      if (file.size > 4 * 1024 * 1024) continue
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const fileName = `gallery-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+      const { error } = await supabase.storage
+        .from('site-assets')
+        .upload(fileName, file, { cacheControl: '3600', upsert: false })
+      if (error) continue
+      const { data: pub } = supabase.storage.from('site-assets').getPublicUrl(fileName)
+      uploadedUrls.push(pub.publicUrl)
+    }
+    setUploadingHero(false)
+    if (!uploadedUrls.length) return alert('Aucune image valide.')
+    let current = []
+    try {
+      current = JSON.parse(settingsForm.gallery_images || '[]')
+    } catch {
+      current = []
+    }
+    const merged = [...current, ...uploadedUrls]
+    const json = JSON.stringify(merged)
+    updateSetting('gallery_images', json)
+    const { error: dbError } = await supabase
+      .from('settings')
+      .upsert({ key: 'gallery_images', value: json }, { onConflict: 'key' })
+    if (dbError) return alert('Erreur sauvegarde : ' + dbError.message)
+    alert('✅ Images ajoutées au galerie.')
+    loadAll()
+  }
 
-<div className="field" style={{ gridColumn: '1 / -1' }}>
-  <label>🎵 Vidéos TikTok</label>
-  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-    <button type="button" className="btn btn-primary btn-sm" onClick={handleAddTikTok}>
-      ➕ Ajouter une vidéo TikTok
-    </button>
-    <span className="small muted">
-      Collez un lien complet de type tiktok.com/@.../video/...
-    </span>
-  </div>
+  async function removeGalleryImage(index) {
+    let current = []
+    try {
+      current = JSON.parse(settingsForm.gallery_images || '[]')
+    } catch {
+      current = []
+    }
+    current.splice(index, 1)
+    const json = JSON.stringify(current)
+    updateSetting('gallery_images', json)
+    const { error } = await supabase
+      .from('settings')
+      .upsert({ key: 'gallery_images', value: json }, { onConflict: 'key' })
+    if (error) return alert(error.message)
+    loadAll()
+  }
 
-  {(() => {
-    let vids = []
-    try { vids = JSON.parse(settingsForm.tiktok_videos || '[]') } catch {}
-    if (!vids.length) return <div className="small muted" style={{ marginTop: 8 }}>Aucune vidéo.</div>
-    return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
-        {vids.map((v, i) => (
-          <div key={i} style={{
-            width: 130, padding: 8, borderRadius: 10,
-            border: '1px solid #e2e8f0', background: '#fff'
-          }}>
-            <div className="small" style={{ wordBreak: 'break-all', fontWeight: 600 }}>
-              {v.title || `Vidéo ${i + 1}`}
-            </div>
-            <div className="small muted" style={{ wordBreak: 'break-all' }}>
-              {v.url.slice(0, 28)}...
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-danger"
-              style={{ marginTop: 6, width: '100%' }}
-              onClick={() => removeTikTokVideo(i)}
-            >
-              Supprimer
-            </button>
-          </div>
-        ))}
-      </div>
-    )
-  })()}
-</div>
+  // ===== TikTok add / remove =====
+  async function handleAddTikTok() {
+    const url = prompt('Collez le lien TikTok (ex: https://www.tiktok.com/@user/video/123456789)')
+    if (!url) return
+    const title = prompt('Titre court (optionnel)') || ''
+    let current = []
+    try {
+      current = JSON.parse(settingsForm.tiktok_videos || '[]')
+    } catch {
+      current = []
+    }
+    const next = [...current, { url: url.trim(), title: title.trim() }]
+    const json = JSON.stringify(next)
+    updateSetting('tiktok_videos', json)
+    const { error } = await supabase
+      .from('settings')
+      .upsert({ key: 'tiktok_videos', value: json }, { onConflict: 'key' })
+    if (error) return alert('Erreur : ' + error.message)
+    alert('✅ Vidéo TikTok ajoutée.')
+    loadAll()
+  }
+
+  async function removeTikTokVideo(index) {
+    let current = []
+    try {
+      current = JSON.parse(settingsForm.tiktok_videos || '[]')
+    } catch {
+      current = []
+    }
+    current.splice(index, 1)
+    const json = JSON.stringify(current)
+    updateSetting('tiktok_videos', json)
+    const { error } = await supabase
+      .from('settings')
+      .upsert({ key: 'tiktok_videos', value: json }, { onConflict: 'key' })
+    if (error) return alert(error.message)
+    loadAll()
+  }
 
   // SCHEDULE
   function editSchedule(item) {
@@ -619,83 +628,7 @@ export default function Admin() {
       </div>
     )
   }
-// ===== Gallery upload / remove =====
-async function handleGalleryUpload(e) {
-  const files = Array.from(e.target.files || [])
-  if (!files.length) return
-  setUploadingHero(true)
-  const uploadedUrls = []
-  for (const file of files) {
-    if (!file.type.startsWith('image/')) continue
-    if (file.size > 4 * 1024 * 1024) continue
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-    const fileName = `gallery-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-    const { error } = await supabase.storage
-      .from('site-assets')
-      .upload(fileName, file, { cacheControl: '3600', upsert: false })
-    if (error) continue
-    const { data: pub } = supabase.storage.from('site-assets').getPublicUrl(fileName)
-    uploadedUrls.push(pub.publicUrl)
-  }
-  setUploadingHero(false)
-  if (!uploadedUrls.length) return alert('Aucune image valide.')
-  let current = []
-  try { current = JSON.parse(settingsForm.gallery_images || '[]') } catch { current = [] }
-  const merged = [...current, ...uploadedUrls]
-  const json = JSON.stringify(merged)
-  updateSetting('gallery_images', json)
-  const { error: dbError } = await supabase
-    .from('settings')
-    .upsert({ key: 'gallery_images', value: json }, { onConflict: 'key' })
-  if (dbError) return alert('Erreur sauvegarde : ' + dbError.message)
-  alert('✅ Images ajoutées au galerie.')
-  loadAll()
-}
 
-async function removeGalleryImage(index) {
-  let current = []
-  try { current = JSON.parse(settingsForm.gallery_images || '[]') } catch { current = [] }
-  current.splice(index, 1)
-  const json = JSON.stringify(current)
-  updateSetting('gallery_images', json)
-  const { error } = await supabase
-    .from('settings')
-    .upsert({ key: 'gallery_images', value: json }, { onConflict: 'key' })
-  if (error) return alert(error.message)
-  loadAll()
-}
-
-// ===== TikTok add / remove =====
-async function handleAddTikTok(e) {
-  e.preventDefault()
-  const url = prompt('Collez le lien TikTok (ex: https://www.tiktok.com/@user/video/123456789)')
-  if (!url) return
-  const title = prompt('Titre court (optionnel)') || ''
-  let current = []
-  try { current = JSON.parse(settingsForm.tiktok_videos || '[]') } catch { current = [] }
-  const next = [...current, { url: url.trim(), title: title.trim() }]
-  const json = JSON.stringify(next)
-  updateSetting('tiktok_videos', json)
-  const { error } = await supabase
-    .from('settings')
-    .upsert({ key: 'tiktok_videos', value: json }, { onConflict: 'key' })
-  if (error) return alert('Erreur : ' + error.message)
-  alert('✅ Vidéo TikTok ajoutée.')
-  loadAll()
-}
-
-async function removeTikTokVideo(index) {
-  let current = []
-  try { current = JSON.parse(settingsForm.tiktok_videos || '[]') } catch { current = [] }
-  current.splice(index, 1)
-  const json = JSON.stringify(current)
-  updateSetting('tiktok_videos', json)
-  const { error } = await supabase
-    .from('settings')
-    .upsert({ key: 'tiktok_videos', value: json }, { onConflict: 'key' })
-  if (error) return alert(error.message)
-  loadAll()
-}
   return (
     <div className="admin-layout">
       <aside className="admin-sidebar">
@@ -1340,6 +1273,117 @@ async function removeTikTokVideo(index) {
                     />
                   </div>
                 )}
+              </div>
+
+              {/* ===== GALLERY IMAGES ===== */}
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>🖼️ Galerie d’actualités (images multiples)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleGalleryUpload}
+                  disabled={uploadingHero}
+                  style={{ maxWidth: 300, padding: 6, background: '#fff' }}
+                />
+                {uploadingHero && <span className="small muted">Téléversement...</span>}
+
+                {(() => {
+                  let imgs = []
+                  try {
+                    imgs = JSON.parse(settingsForm.gallery_images || '[]')
+                  } catch {
+                    imgs = []
+                  }
+                  if (!imgs.length) return <div className="small muted" style={{ marginTop: 8 }}>Aucune image.</div>
+                  return (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                      {imgs.map((src, i) => (
+                        <div key={i} style={{ position: 'relative' }}>
+                          <img
+                            src={src}
+                            alt=""
+                            style={{ width: 110, height: 80, objectFit: 'cover', borderRadius: 8, border: '1px solid #e2e8f0' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeGalleryImage(i)}
+                            style={{
+                              position: 'absolute',
+                              top: -6,
+                              right: -6,
+                              background: '#dc2626',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: 22,
+                              height: 22,
+                              cursor: 'pointer',
+                              fontSize: 12
+                            }}
+                            title="Supprimer"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()}
+              </div>
+
+              {/* ===== TIKTOK VIDEOS ===== */}
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>🎵 Vidéos TikTok</label>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleAddTikTok}>
+                    ➕ Ajouter une vidéo TikTok
+                  </button>
+                  <span className="small muted">
+                    Collez un lien complet de type tiktok.com/@.../video/...
+                  </span>
+                </div>
+
+                {(() => {
+                  let vids = []
+                  try {
+                    vids = JSON.parse(settingsForm.tiktok_videos || '[]')
+                  } catch {
+                    vids = []
+                  }
+                  if (!vids.length) return <div className="small muted" style={{ marginTop: 8 }}>Aucune vidéo.</div>
+                  return (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+                      {vids.map((v, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            width: 130,
+                            padding: 8,
+                            borderRadius: 10,
+                            border: '1px solid #e2e8f0',
+                            background: '#fff'
+                          }}
+                        >
+                          <div className="small" style={{ wordBreak: 'break-all', fontWeight: 600 }}>
+                            {v.title || `Vidéo ${i + 1}`}
+                          </div>
+                          <div className="small muted" style={{ wordBreak: 'break-all' }}>
+                            {v.url.slice(0, 28)}...
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            style={{ marginTop: 6, width: '100%' }}
+                            onClick={() => removeTikTokVideo(i)}
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()}
               </div>
 
               <div className="field" style={{ gridColumn: '1 / -1' }}>
