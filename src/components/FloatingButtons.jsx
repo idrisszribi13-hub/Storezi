@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 
 const getInitialTheme = () => {
   try {
@@ -9,10 +10,11 @@ const getInitialTheme = () => {
 }
 
 export default function FloatingButtons() {
-  // إخفاء الأزرار داخل لوحة الإدارة
-  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
-    return null
-  }
+  const { pathname } = useLocation()
+  const [dark, setDark] = useState(getInitialTheme)
+  const [showTop, setShowTop] = useState(() =>
+    typeof window !== 'undefined' ? window.scrollY > 400 : false
+  )
 
   useEffect(() => {
     const theme = dark ? 'dark' : 'light'
@@ -20,7 +22,7 @@ export default function FloatingButtons() {
     try {
       localStorage.setItem('subway_theme', theme)
     } catch {
-      // تجاهل أخطاء التخزين إن وُجدت
+      // تجاهل أخطاء التخزين
     }
   }, [dark])
 
@@ -30,6 +32,9 @@ export default function FloatingButtons() {
     onScroll()
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  // إخفاء الأزرار داخل لوحة الإدارة
+  if (pathname.startsWith('/admin')) return null
 
   return (
     <>
