@@ -73,7 +73,6 @@ export default function Home() {
       <Hero settings={settings} tariffs={tariffs} />
       <main>
         <Features />
-        <WhyUs />
         <TripsSection trips={trips} />
         <TariffsSection tariffs={tariffs} />
         <Gallery />
