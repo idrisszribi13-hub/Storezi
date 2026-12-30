@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useI18n, LANGS } from '../lib/i18n'
+import Gallery from '../components/Gallery'
+import TikTokVideos from '../components/TikTokVideos'
+import WhyUs from '../components/WhyUs'
+import HowItWorks from '../components/HowItWorks'
 
 const FLAGS = {
   Italie: '🇮🇹',
@@ -25,7 +29,7 @@ const STATUS_META = {
 const TRACK_STEPS = ['pending', 'confirmed', 'picked_up', 'in_transit', 'delivered']
 
 export default function Home() {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const [settings, setSettings] = useState({})
   const [tariffs, setTariffs] = useState([])
   const [schedule, setSchedule] = useState([])
@@ -71,8 +75,12 @@ export default function Home() {
       <Hero settings={settings} tariffs={tariffs} />
       <main>
         <Features />
+        <HowItWorks />
+        <WhyUs />
         <TripsSection trips={trips} />
         <TariffsSection tariffs={tariffs} />
+        <Gallery />
+        <TikTokVideos />
         <OrderSection tariffs={tariffs} trips={trips} settings={settings} />
         <ScheduleSection schedule={schedule} trips={trips} />
         <TrackSection />
@@ -142,8 +150,12 @@ function Navbar({ waNumber }) {
 
 function Hero({ settings, tariffs }) {
   const { t, lang } = useI18n()
-  const euMin = tariffs.filter((x) => x.direction === 'eu_tn').reduce((m, x) => Math.min(m, Number(x.price_per_kg)), Infinity)
-  const tnMin = tariffs.filter((x) => x.direction === 'tn_eu').reduce((m, x) => Math.min(m, Number(x.price_per_kg)), Infinity)
+  const euMin = tariffs
+    .filter((x) => x.direction === 'eu_tn')
+    .reduce((m, x) => Math.min(m, Number(x.price_per_kg)), Infinity)
+  const tnMin = tariffs
+    .filter((x) => x.direction === 'tn_eu')
+    .reduce((m, x) => Math.min(m, Number(x.price_per_kg)), Infinity)
 
   const defaultBg = 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1600&q=80'
   const bgUrl = (settings.hero_image_url || '').trim() || defaultBg
@@ -165,7 +177,7 @@ function Hero({ settings, tariffs }) {
       <div
         className="hero-overlay"
         style={{
-          background: `linear-gradient(120deg, rgba(10, 47, 107, 0.90), rgba(10, 47, 107, 0.72)), url("${bgUrl}") center/cover no-repeat`
+          background: `linear-gradient(120deg, rgba(10, 47, 107, 0.50), rgba(10, 47, 107, 0.15)), url("${bgUrl}") center/cover no-repeat`
         }}
       />
       <div className="container hero-content">
@@ -220,7 +232,7 @@ function Features() {
     { icon: '📲', title: t('feature4_title'), text: t('feature4_text') }
   ]
   return (
-    <section className="section">
+    <section className="section reveal">
       <div className="container">
         <div className="section-head">
           <h2>{t('features_title')}</h2>
@@ -244,7 +256,7 @@ function TripsSection({ trips }) {
   const upcoming = trips.filter((tr) => tr.status !== 'cancelled')
 
   return (
-    <section className="section alt" id="voyages">
+    <section className="section alt reveal" id="voyages">
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t('trips_eyebrow')}</span>
@@ -318,7 +330,7 @@ function TariffsSection({ tariffs }) {
   const tn = tariffs.filter((x) => x.direction === 'tn_eu')
 
   return (
-    <section className="section" id="tarifs">
+    <section className="section reveal" id="tarifs">
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t('tariffs_eyebrow')}</span>
@@ -446,7 +458,7 @@ function OrderSection({ tariffs, trips, settings }) {
     const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMsg)}`
 
     return (
-      <section className="section alt" id="commander">
+      <section className="section alt reveal" id="commander">
         <div className="container">
           <div className="result-card">
             <div className="result-icon">🎉</div>
@@ -475,7 +487,7 @@ function OrderSection({ tariffs, trips, settings }) {
   }
 
   return (
-    <section className="section alt" id="commander">
+    <section className="section alt reveal" id="commander">
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t('order_eyebrow')}</span>
@@ -596,6 +608,9 @@ function OrderSection({ tariffs, trips, settings }) {
               <span>{t('order_sum_total')}</span>
               <strong>{estimated ? `${estimated.toFixed(2)} ${symbol}` : '—'}</strong>
             </div>
+            <div className="summary-note">
+              ⚠️ Le paiement se fait directement auprès de <strong>SUBWAY Transport</strong>. Le chauffeur ne collecte aucun montant.
+            </div>
             <p className="muted small">{t('order_disclaimer')}</p>
           </aside>
         </div>
@@ -643,7 +658,7 @@ function ScheduleSection({ schedule, trips }) {
   }
 
   return (
-    <section className="section" id="planning">
+    <section className="section reveal" id="planning">
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t('schedule_eyebrow')}</span>
@@ -721,7 +736,7 @@ function TrackSection() {
   const cancelled = result?.status === 'cancelled'
 
   return (
-    <section className="section" id="suivi">
+    <section className="section reveal" id="suivi">
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t('track_eyebrow')}</span>
@@ -834,7 +849,7 @@ function ContactSection({ settings }) {
   }
 
   return (
-    <section className="section alt" id="contact">
+    <section className="section alt reveal" id="contact">
       <div className="container">
         <div className="section-head">
           <span className="eyebrow">{t('contact_eyebrow')}</span>
