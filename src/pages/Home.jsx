@@ -118,11 +118,13 @@ function Navbar({ waNumber }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   return (
-    <header className="navbar">
-      <div className="container navbar-inner">
-        <a href="#top" className="logo" onClick={() => setOpen(false)}>
-          <img src="/subway_header_logo.png" alt="SUBWAY Transport" className="logo-img" />
-        </a>
+  <a href="#top" className="logo" onClick={() => setOpen(false)}>
+  <img
+    src="https://zi-store.online/subway_header_logo.png"
+    alt="SUBWAY Transport"
+    className="logo-img"
+  />
+</a>
         <button className="burger" onClick={() => setOpen(!open)} aria-label="Menu">
           ☰
         </button>
