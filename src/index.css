@@ -1531,3 +1531,24 @@ html[lang="ar"] body {
   .admin-user .btn { font-size: 0.65rem; padding: 5px 7px; }
   .admin-main { padding: 8px; }
 }
+/* ===== Navbar Logo Image ===== */
+.logo {
+  display: flex;
+  align-items: center;
+}
+
+.logo-img {
+  height: 38px;        /* حجم صغير متناسق مع الهيدر */
+  width: auto;         /* الحفاظ على أبعاد الصورة */
+  max-width: 170px;    /* حتى لا يكبر أفقياً */
+  object-fit: contain;
+  display: block;
+}
+
+/* أصغر على الهاتف */
+@media (max-width: 768px) {
+  .logo-img {
+    height: 28px;
+    max-width: 130px;
+  }
+}
