@@ -1267,3 +1267,187 @@ html[lang="ar"] body {
   }
   .wa-float { bottom: max(14px, env(safe-area-inset-bottom)); }
 }
+/* ===== ADMIN MOBILE PERFECT FIT ===== */
+@media (max-width: 900px) {
+  .admin-layout {
+    display: block;
+    width: 100%;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .admin-sidebar {
+    position: sticky;
+    top: 0;
+    height: auto;
+    z-index: 70;
+    padding: 10px 12px;
+    gap: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .admin-brand {
+    font-size: 1rem;
+    padding: 0;
+    order: 1;
+  }
+
+  .admin-sidebar nav {
+    order: 3;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .admin-sidebar nav::-webkit-scrollbar { display: none; }
+
+  .admin-sidebar nav button {
+    width: auto;
+    white-space: nowrap;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    flex: 0 0 auto;
+    border-radius: 999px;
+  }
+
+  .admin-user {
+    order: 2;
+    margin-left: auto;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .admin-user small {
+    display: none; /* إخفاء الإيميل على الهاتف لتوفير المساحة */
+  }
+
+  .admin-user .btn {
+    width: auto;
+    padding: 6px 8px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+
+  .admin-lang { margin: 0; }
+  .admin-lang button { padding: 5px 7px; font-size: 0.68rem; }
+
+  .admin-main {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    overflow-x: hidden;
+  }
+
+  .admin-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .admin-header h1 { font-size: 1.1rem; }
+
+  .admin-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .admin-form {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+  }
+
+  .admin-form .field,
+  .admin-form input,
+  .admin-form select,
+  .admin-form textarea,
+  .admin-form button {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .admin-form .form-actions {
+    flex-wrap: wrap;
+  }
+
+  .stat-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat-card { padding: 10px; }
+  .stat-card strong { font-size: 1.15rem; }
+
+  .table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    min-width: 520px;
+    width: max-content;
+  }
+
+  th, td {
+    padding: 7px 8px;
+    font-size: 0.75rem;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .toolbar input,
+  .toolbar select,
+  .toolbar button {
+    width: 100% !important;
+    min-width: 0;
+  }
+  .count-badge { align-self: flex-start; }
+
+  .message-card { padding: 12px; }
+  .message-actions .btn { flex: 1 1 auto; }
+
+  .admin-main img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .admin-main input[type="file"] {
+    max-width: 100% !important;
+    width: 100%;
+  }
+
+  /* بطاقات تيك توك داخل الإعدادات على الهاتف */
+  .admin-main div[style*="width: 130"] {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* إخفاء الأزرار العائمة فوق لوحة الإدارة */
+  body:has(.admin-layout) .fab,
+  body:has(.admin-layout) .wa-float {
+    display: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-grid { grid-template-columns: 1fr; }
+  .admin-sidebar nav button { font-size: 0.72rem; padding: 7px 8px; }
+  .admin-user .btn { font-size: 0.65rem; padding: 5px 7px; }
+  .admin-main { padding: 8px; }
+}
