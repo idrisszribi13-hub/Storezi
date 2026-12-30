@@ -9,10 +9,10 @@ const getInitialTheme = () => {
 }
 
 export default function FloatingButtons() {
-  const [dark, setDark] = useState(getInitialTheme)
-  const [showTop, setShowTop] = useState(() =>
-    typeof window !== 'undefined' ? window.scrollY > 400 : false
-  )
+  // إخفاء الأزرار داخل لوحة الإدارة
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    return null
+  }
 
   useEffect(() => {
     const theme = dark ? 'dark' : 'light'
