@@ -1,29 +1,11 @@
 import { useI18n } from '../lib/i18n'
 
 export default function HowItWorks() {
-  const { t } = useI18n()
-
   const steps = [
-    {
-      icon: '1️⃣',
-      title: 'Vous commandez',
-      text: 'Vous remplissez le formulaire et payez SUBWAY (espèces, virement, D17).'
-    },
-    {
-      icon: '2️⃣',
-      title: 'Nous organisons le ramassage',
-      text: 'Notre équipe contacte le chauffeur et fixe le passage à votre adresse.'
-    },
-    {
-      icon: '3️⃣',
-      title: 'Le chauffeur transporte',
-      text: 'Le colis est acheminé vers la destination. Le chauffeur ne gère pas le paiement.'
-    },
-    {
-      icon: '4️⃣',
-      title: 'Vous suivez avec SUBWAY',
-      text: 'Vous recevez un code de suivi et une confirmation WhatsApp à chaque étape.'
-    }
+    { icon: '1️⃣', title: 'Vous commandez', text: 'Vous remplissez le formulaire et payez SUBWAY (espèces, virement, D17).' },
+    { icon: '2️⃣', title: 'Nous organisons le ramassage', text: 'Notre équipe contacte le chauffeur et fixe le passage à votre adresse.' },
+    { icon: '3️⃣', title: 'Le chauffeur transporte', text: 'Le colis est acheminé vers la destination. Le chauffeur ne gère pas le paiement.' },
+    { icon: '4️⃣', title: 'Vous suivez avec SUBWAY', text: 'Vous recevez un code de suivi et une confirmation WhatsApp à chaque étape.' }
   ]
 
   return (
