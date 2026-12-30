@@ -3,18 +3,12 @@ import { supabase } from '../lib/supabase'
 
 function extractTikTokId(url) {
   if (!url) return null
-  // يدعم /video/ و /photo/
   const m1 = url.match(/\/(?:video|photo)\/(\d+)/)
   if (m1) return m1[1]
-  // يدعم ?video_id=
   const m2 = url.match(/[?&]video_id=(\d+)/)
   if (m2) return m2[1]
-  // يدعم embed/v2/
   const m3 = url.match(/embed\/v2\/(\d+)/)
   if (m3) return m3[1]
-  // يدعم embed/ مباشرة
-  const m4 = url.match(/embed\/(\d+)/)
-  if (m4) return m4[1]
   return null
 }
 
@@ -27,6 +21,7 @@ function toEmbedUrl(url) {
 export default function TikTokVideos() {
   const [videos, setVideos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [activeVideo, setActiveVideo] = useState(null)
 
   useEffect(() => {
     let mounted = true
@@ -59,77 +54,81 @@ export default function TikTokVideos() {
   if (loading || !videos.length) return null
 
   return (
-    <section className="section tiktok-section">
-      <div className="container">
-        <div className="section-head">
-          <span className="eyebrow-pill">TikTok</span>
-          <h2>
-            Nos vidéos <span className="grad-text">TikTok</span>
-          </h2>
-          <p>Suivez nos colis, voyages et coulisses en vidéo.</p>
+    <>
+      <section className="section tiktok-section">
+        <div className="container">
+          <div className="section-head">
+            <span className="eyebrow-pill">TikTok</span>
+            <h2>
+              Nos vidéos <span className="grad-text">TikTok</span>
+            </h2>
+            <p>Suivez nos colis, voyages et coulisses en vidéo.</p>
+          </div>
+
+          <div className="tiktok-grid">
+            {videos.map((v, i) => {
+              const embed = toEmbedUrl(v.url)
+              return (
+                <button
+                  type="button"
+                  className="tiktok-card"
+                  key={i}
+                  onClick={() => {
+                    if (embed) setActiveVideo(v)
+                    else window.open(v.url, '_blank', 'noreferrer')
+                  }}
+                >
+                  <div className="tiktok-thumb">
+                    <div className="tiktok-play">▶</div>
+                    <div className="tiktok-tag">TikTok</div>
+                  </div>
+                  <div className="tiktok-meta">
+                    <strong>{v.title || `Vidéo ${i + 1}`}</strong>
+                    <span>Voir la vidéo ↗</span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
+      </section>
 
-        <div className="tiktok-grid">
-          {videos.map((v, i) => {
-            const src = toEmbedUrl(v.url)
-            return (
-              <div className="tiktok-card" key={i}>
-                <div className="tiktok-frame">
-                  {src ? (
-                    <iframe
-                      src={src}
-                      title={v.title || `TikTok ${i + 1}`}
-                      allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen"
-                      allowFullScreen
-                      loading="lazy"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                    />
-                  ) : (
-                    <a
-                      href={v.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'grid',
-                        placeItems: 'center',
-                        textAlign: 'center',
-                        padding: 16,
-                        color: '#e2e8f0',
-                        textDecoration: 'none',
-                        background: 'linear-gradient(160deg, #0f172a, #1e3a8a)'
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '2rem', marginBottom: 8 }}>🎵</div>
-                        <strong>{v.title || 'Voir sur TikTok'}</strong>
-                        <div className="small muted" style={{ marginTop: 6 }}>
-                          Cliquez pour ouvrir la vidéo
-                        </div>
-                      </div>
-                    </a>
-                  )}
-                </div>
-
-                {v.title && <div className="tiktok-caption">{v.title}</div>}
-
-                <div style={{ marginTop: 8, textAlign: 'center' }}>
-                  <a
-                    href={v.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="small"
-                    style={{ color: '#60a5fa', fontWeight: 600 }}
-                  >
-                    Ouvrir sur TikTok ↗
-                  </a>
-                </div>
-              </div>
-            )
-          })}
+      {activeVideo && (
+        <div
+          className="tiktok-modal"
+          onClick={() => setActiveVideo(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="tiktok-modal-box" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="tiktok-modal-close"
+              onClick={() => setActiveVideo(null)}
+              aria-label="Fermer"
+            >
+              ✕
+            </button>
+            <div className="tiktok-modal-frame">
+              <iframe
+                src={toEmbedUrl(activeVideo.url)}
+                title={activeVideo.title || 'TikTok'}
+                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+            </div>
+            <div className="tiktok-modal-footer">
+              <a
+                href={activeVideo.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Ouvrir sur TikTok ↗
+              </a>
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
+      )}
+    </>
   )
 }
