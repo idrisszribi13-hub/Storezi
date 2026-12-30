@@ -117,18 +117,31 @@ function LangSwitcher() {
 function Navbar({ waNumber }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
+
   return (
-  <a href="#top" className="logo" onClick={() => setOpen(false)}>
-  <img
-    src="https://zi-store.online/subway_header_logo.png"
-    alt="SUBWAY Transport"
-    className="logo-img"
-  />
-</a>
-        <button className="burger" onClick={() => setOpen(!open)} aria-label="Menu">
+    <header className="navbar">
+      <div className="container navbar-inner">
+        <a href="#top" className="logo" onClick={() => setOpen(false)}>
+          <img
+            src="https://zi-store.online/subway_header_logo.png"
+            alt="SUBWAY Transport"
+            className="logo-img"
+          />
+        </a>
+
+        <button
+          className="burger"
+          onClick={() => setOpen(!open)}
+          aria-label="Menu"
+          type="button"
+        >
           ☰
         </button>
-        <nav className={`nav-links ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
+
+        <nav
+          className={`nav-links ${open ? 'open' : ''}`}
+          onClick={() => setOpen(false)}
+        >
           <a href="#tarifs">{t('nav_tariffs')}</a>
           <a href="#commander">{t('nav_order')}</a>
           <a href="#voyages">{t('nav_trips')}</a>
@@ -136,7 +149,12 @@ function Navbar({ waNumber }) {
           <a href="#suivi">{t('nav_track')}</a>
           <a href="#contact">{t('nav_contact')}</a>
           <LangSwitcher />
-          <a className="nav-wa" href={`https://wa.me/${waNumber}`} target="_blank" rel="noreferrer">
+          <a
+            className="nav-wa"
+            href={`https://wa.me/${waNumber}`}
+            target="_blank"
+            rel="noreferrer"
+          >
             WhatsApp
           </a>
         </nav>
@@ -144,7 +162,6 @@ function Navbar({ waNumber }) {
     </header>
   )
 }
-
 function Hero({ settings, tariffs }) {
   const { t, lang } = useI18n()
   const euMin = tariffs
