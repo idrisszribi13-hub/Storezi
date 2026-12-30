@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 function extractTikTokId(url) {
@@ -21,7 +21,8 @@ function toEmbedUrl(url) {
 export default function TikTokVideos() {
   const [videos, setVideos] = useState([])
   const [loading, setLoading] = useState(true)
-  const [activeVideo, setActiveVideo] = useState(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const trackRef = useRef(null)
 
   useEffect(() => {
     let mounted = true
@@ -37,7 +38,7 @@ export default function TikTokVideos() {
         try {
           const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value
           if (Array.isArray(parsed)) {
-            setVideos(parsed.filter((v) => v && v.url))
+            setVideos(parsed.filter((v) => v && v.url && toEmbedUrl(v.url)))
           }
         } catch {
           setVideos([])
@@ -51,84 +52,102 @@ export default function TikTokVideos() {
     }
   }, [])
 
+  const scrollTo = (index) => {
+    const track = trackRef.current
+    if (!track) return
+    const card = track.children[index]
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+      setActiveIndex(index)
+    }
+  }
+
+  const prev = () => scrollTo(Math.max(0, activeIndex - 1))
+  const next = () => scrollTo(Math.min(videos.length - 1, activeIndex + 1))
+
+  const handleScroll = () => {
+    const track = trackRef.current
+    if (!track) return
+    const trackRect = track.getBoundingClientRect()
+    const center = trackRect.left + trackRect.width / 2
+
+    let closest = 0
+    let minDist = Infinity
+    Array.from(track.children).forEach((child, i) => {
+      const rect = child.getBoundingClientRect()
+      const childCenter = rect.left + rect.width / 2
+      const dist = Math.abs(childCenter - center)
+      if (dist < minDist) {
+        minDist = dist
+        closest = i
+      }
+    })
+    setActiveIndex(closest)
+  }
+
   if (loading || !videos.length) return null
 
   return (
-    <>
-      <section className="section tiktok-section">
-        <div className="container">
-          <div className="section-head">
-            <span className="eyebrow-pill">TikTok</span>
-            <h2>
-              Nos vidéos <span className="grad-text">TikTok</span>
-            </h2>
-            <p>Suivez nos colis, voyages et coulisses en vidéo.</p>
-          </div>
+    <section className="section tiktok-section">
+      <div className="container">
+        <div className="section-head">
+          <span className="eyebrow-pill">TikTok</span>
+          <h2>
+            Nos vidéos <span className="grad-text">TikTok</span>
+          </h2>
+          <p>Suivez nos colis, voyages et coulisses en vidéo.</p>
+        </div>
 
-          <div className="tiktok-grid">
+        <div className="tiktok-wrap">
+          {videos.length > 1 && (
+            <button className="tiktok-arrow left" onClick={prev} aria-label="Précédent">
+              ←
+            </button>
+          )}
+
+          <div className="tiktok-track" ref={trackRef} onScroll={handleScroll}>
             {videos.map((v, i) => {
-              const embed = toEmbedUrl(v.url)
+              const src = toEmbedUrl(v.url)
               return (
-                <button
-                  type="button"
-                  className="tiktok-card"
+                <div
+                  className={`tiktok-card ${i === activeIndex ? 'active' : ''}`}
                   key={i}
-                  onClick={() => {
-                    if (embed) setActiveVideo(v)
-                    else window.open(v.url, '_blank', 'noreferrer')
-                  }}
                 >
-                  <div className="tiktok-thumb">
-                    <div className="tiktok-play">▶</div>
-                    <div className="tiktok-tag">TikTok</div>
+                  <div className="tiktok-frame">
+                    <iframe
+                      src={src}
+                      title={v.title || `TikTok ${i + 1}`}
+                      allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen"
+                      allowFullScreen
+                      loading="lazy"
+                    />
                   </div>
-                  <div className="tiktok-meta">
-                    <strong>{v.title || `Vidéo ${i + 1}`}</strong>
-                    <span>Voir la vidéo ↗</span>
-                  </div>
-                </button>
+                  {v.title && <div className="tiktok-caption">{v.title}</div>}
+                </div>
               )
             })}
           </div>
-        </div>
-      </section>
 
-      {activeVideo && (
-        <div
-          className="tiktok-modal"
-          onClick={() => setActiveVideo(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="tiktok-modal-box" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="tiktok-modal-close"
-              onClick={() => setActiveVideo(null)}
-              aria-label="Fermer"
-            >
-              ✕
+          {videos.length > 1 && (
+            <button className="tiktok-arrow right" onClick={next} aria-label="Suivant">
+              →
             </button>
-            <div className="tiktok-modal-frame">
-              <iframe
-                src={toEmbedUrl(activeVideo.url)}
-                title={activeVideo.title || 'TikTok'}
-                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-              />
-            </div>
-            <div className="tiktok-modal-footer">
-              <a
-                href={activeVideo.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Ouvrir sur TikTok ↗
-              </a>
-            </div>
-          </div>
+          )}
         </div>
-      )}
-    </>
+
+        {videos.length > 1 && (
+          <div className="tiktok-dots">
+            {videos.map((_, i) => (
+              <button
+                key={i}
+                className={i === activeIndex ? 'active' : ''}
+                onClick={() => scrollTo(i)}
+                aria-label={`Aller à la vidéo ${i + 1}`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
