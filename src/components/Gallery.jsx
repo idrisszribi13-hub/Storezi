@@ -19,9 +19,11 @@ export default function Gallery() {
       if (!mounted) return
       if (!error && data?.value) {
         try {
-          const parsed = JSON.parse(data.value)
-          if (Array.isArray(parsed)) setImages(parsed)
-        } catch {}
+          const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value
+          if (Array.isArray(parsed)) setImages(parsed.filter(Boolean))
+        } catch {
+          setImages([])
+        }
       }
       setLoading(false)
     }
@@ -47,11 +49,14 @@ export default function Gallery() {
   const handleScroll = () => {
     const track = trackRef.current
     if (!track) return
-    const center = track.scrollLeft + track.clientWidth / 2
+    const trackRect = track.getBoundingClientRect()
+    const center = trackRect.left + trackRect.width / 2
+
     let closest = 0
     let minDist = Infinity
     Array.from(track.children).forEach((child, i) => {
-      const childCenter = child.offsetLeft + child.offsetWidth / 2
+      const rect = child.getBoundingClientRect()
+      const childCenter = rect.left + rect.width / 2
       const dist = Math.abs(childCenter - center)
       if (dist < minDist) {
         minDist = dist
@@ -68,12 +73,18 @@ export default function Gallery() {
       <div className="container">
         <div className="section-head">
           <span className="eyebrow-pill">Nos actualités</span>
-          <h2>Derniers <span className="grad-text">envois & mises à jour</span></h2>
+          <h2>
+            Derniers <span className="grad-text">envois & mises à jour</span>
+          </h2>
           <p>Photos réelles de nos colis, voyages et actualités.</p>
         </div>
 
         <div className="gallery-wrap">
-          <button className="gallery-arrow left" onClick={prev} aria-label="Précédent">←</button>
+          {images.length > 1 && (
+            <button className="gallery-arrow left" onClick={prev} aria-label="Précédent">
+              ←
+            </button>
+          )}
 
           <div className="gallery-track" ref={trackRef} onScroll={handleScroll}>
             {images.map((src, i) => (
@@ -83,19 +94,25 @@ export default function Gallery() {
             ))}
           </div>
 
-          <button className="gallery-arrow right" onClick={next} aria-label="Suivant">→</button>
+          {images.length > 1 && (
+            <button className="gallery-arrow right" onClick={next} aria-label="Suivant">
+              →
+            </button>
+          )}
         </div>
 
-        <div className="gallery-dots">
-          {images.map((_, i) => (
-            <button
-              key={i}
-              className={i === activeIndex ? 'active' : ''}
-              onClick={() => scrollTo(i)}
-              aria-label={`Aller à l'image ${i + 1}`}
-            />
-          ))}
-        </div>
+        {images.length > 1 && (
+          <div className="gallery-dots">
+            {images.map((_, i) => (
+              <button
+                key={i}
+                className={i === activeIndex ? 'active' : ''}
+                onClick={() => scrollTo(i)}
+                aria-label={`Aller à l'image ${i + 1}`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )
