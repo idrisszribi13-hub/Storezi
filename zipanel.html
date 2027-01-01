@@ -663,6 +663,16 @@
                 <h3 class="fw-bold mb-4"><i class="fa-solid fa-rectangle-ad text-danger me-2"></i> إدارة الإعلانات والبانرات الترويجية (OTA)</h3>
                 <div class="card card-custom p-4" style="max-width: 650px;">
                     <form onsubmit="saveAdsConfig(event)">
+                        <div class="mb-3">
+                            <label for="ad-section-select" class="form-label fw-semibold">اختر قسم البانر (القسم في التطبيق)</label>
+                            <select class="form-select" id="ad-section-select" onchange="loadAdsConfig()">
+                                <option value="ads">الرئيسية (Home Top)</option>
+                                <option value="banner_matches">قسم المباريات (Matches)</option>
+                                <option value="banner_movies">قسم الأفلام (Movies)</option>
+                                <option value="banner_series">قسم المسلسلات (Series)</option>
+                                <option value="banner_anime">قسم الأنمي (Anime)</option>
+                            </select>
+                        </div>
                         <div class="form-check form-switch fs-5 mb-3">
                             <input class="form-check-input" type="checkbox" id="switch-ads-active">
                             <label class="form-check-label fw-bold" for="switch-ads-active">تفعيل البانر الترويجي في التطبيق</label>
@@ -2166,18 +2176,31 @@
     }
 
     // 13. إدارة الإعلانات والبانرات الترويجية (OTA)
+    function getSelectedBannerDoc() {
+        const sel = document.getElementById('ad-section-select');
+        return sel ? sel.value : 'ads';
+    }
+
     async function loadAdsConfig() {
         if (!db) return;
+        const docId = getSelectedBannerDoc();
         try {
-            const doc = await db.collection('app_config').doc('ads').get();
+            const doc = await db.collection('app_config').doc(docId).get();
             if (doc.exists) {
                 const data = doc.data();
                 document.getElementById('switch-ads-active').checked = data.is_enabled === true;
-                if (data.banner_title) document.getElementById('ad-title').value = data.banner_title;
-                if (data.banner_subtitle) document.getElementById('ad-subtitle').value = data.banner_subtitle;
-                if (data.image_url) document.getElementById('ad-image-url').value = data.image_url;
-                if (data.action_url) document.getElementById('ad-action-url').value = data.action_url;
-                if (data.button_text) document.getElementById('ad-btn-text').value = data.button_text;
+                document.getElementById('ad-title').value = data.banner_title || '';
+                document.getElementById('ad-subtitle').value = data.banner_subtitle || '';
+                document.getElementById('ad-image-url').value = data.image_url || '';
+                document.getElementById('ad-action-url').value = data.action_url || '';
+                document.getElementById('ad-btn-text').value = data.button_text || 'عرض الآن';
+            } else {
+                document.getElementById('switch-ads-active').checked = false;
+                document.getElementById('ad-title').value = '';
+                document.getElementById('ad-subtitle').value = '';
+                document.getElementById('ad-image-url').value = '';
+                document.getElementById('ad-action-url').value = '';
+                document.getElementById('ad-btn-text').value = 'عرض الآن';
             }
         } catch (e) { console.error(e); }
     }
@@ -2188,6 +2211,7 @@
             showAlert('يرجى ربط Firebase أولاً في الإعدادات!', 'warning');
             return;
         }
+        const docId = getSelectedBannerDoc();
         const isEnabled = document.getElementById('switch-ads-active').checked;
         const title = document.getElementById('ad-title').value.trim();
         const subtitle = document.getElementById('ad-subtitle').value.trim();
@@ -2196,7 +2220,7 @@
         const btnText = document.getElementById('ad-btn-text').value.trim();
 
         try {
-            await db.collection('app_config').doc('ads').set({
+            await db.collection('app_config').doc(docId).set({
                 is_enabled: isEnabled,
                 banner_title: title,
                 banner_subtitle: subtitle,
@@ -2206,7 +2230,7 @@
                 updated_at: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
 
-            showAlert('تم حفظ الإعلانات وتحديث شاشات التطبيق بنجاح!', 'success');
+            showAlert('تم حفظ بانر القسم وتحديثه في التطبيق بنجاح!', 'success');
         } catch (e) {
             showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
         }
