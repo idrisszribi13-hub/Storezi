@@ -98,7 +98,7 @@
                 </li>
             </ul>
             <div class="mt-auto text-center text-muted small">
-                إصدار اللوحة v2.5.0 Pro
+                إصدار اللوحة v2.6.0 Pro (Banner Modes)
             </div>
         </nav>
 
@@ -396,11 +396,10 @@
                 </div>
             </div>
 
-            <!-- إدارة روابط الأفلام والمسلسلات والـ APIs (قديم وجديد) -->
+            <!-- إدارة روابط الأفلام والمسلسلات والـ APIs -->
             <div id="sec-movie-apis" class="tab-sec d-none">
                 <h3 class="fw-bold mb-4"><i class="fa-solid fa-film text-danger me-2"></i> إدارة روابط الأفلام والمسلسلات والـ APIs (قديم وجديد)</h3>
 
-                <!-- 1. إعدادات الرابط والـ API الأساسي الحالي المستخدم في التطبيق -->
                 <div class="card card-custom p-4 mb-4">
                     <h5 class="fw-bold mb-3"><i class="fa-solid fa-link text-primary me-2"></i> إعدادات الرابط الأساسي الحالي (Backend API Base Settings)</h5>
                     <form onsubmit="saveAppSettings(event)">
@@ -538,13 +537,13 @@
             <div id="sec-live-matches" class="tab-sec d-none">
                 <h3 class="fw-bold mb-4"><i class="fa-solid fa-play text-warning me-2"></i> إدارة روابط المباريات المباشرة (Live Stream Links)</h3>
 
-                <!-- 🎬 مولد ومدمج روابط HLS (Master Playlist Generator) -->
+                <!-- 🎬 مولد ومدمج روابط HLS -->
                 <div class="card card-custom p-4 mb-4">
                     <h5 class="fw-bold mb-2 text-warning">
                         <i class="fa-solid fa-wand-magic-sparkles me-2"></i> مولد ومدمج روابط HLS المباشرة (HLS Master Playlist Generator)
                     </h5>
                     <p class="text-muted small mb-3">
-                        إذا كان البث المباشر يفصل مسار الصوت عن مسار الفيديو، أدخل رابط الفيديو ورابط الصوت وسيقوم المولد بدمجهما تلقائياً في ملف <code>Master Playlist (.m3u8)</code> موحد يمكنك نسخه أو تحميله كملف <code>master.m3u8</code>.
+                        إذا كان البث المباشر يفصل مسار الصوت عن مسار الفيديو، أدخل رابط الفيديو ورابط الصوت وسيقوم المولد بدمجهما تلقائياً في ملف <code>Master Playlist (.m3u8)</code> موحد.
                     </p>
                     <div class="row g-3">
                         <div class="col-md-5">
@@ -658,49 +657,107 @@
                 </div>
             </div>
 
-            <!-- 10. إدارة الإعلانات والرسائل الترويجية المباشرة (OTA Ads) -->
+            <!-- 10. إدارة الإعلانات والبانرات الترويجية (OTA Ads) - المحدث بالكامل -->
             <div id="sec-ads" class="tab-sec d-none">
                 <h3 class="fw-bold mb-4"><i class="fa-solid fa-rectangle-ad text-danger me-2"></i> إدارة الإعلانات والبانرات الترويجية (OTA)</h3>
-                <div class="card card-custom p-4" style="max-width: 650px;">
-                    <form onsubmit="saveAdsConfig(event)">
-                        <div class="mb-3">
-                            <label for="ad-section-select" class="form-label fw-semibold">اختر قسم البانر (القسم في التطبيق)</label>
-                            <select class="form-select" id="ad-section-select" onchange="loadAdsConfig()">
-                                <option value="ads">الرئيسية (Home Top)</option>
-                                <option value="banner_matches">قسم المباريات (Matches)</option>
-                                <option value="banner_movies">قسم الأفلام (Movies)</option>
-                                <option value="banner_series">قسم المسلسلات (Series)</option>
-                                <option value="banner_anime">قسم الأنمي (Anime)</option>
-                            </select>
+                <div class="row">
+                    <div class="col-lg-7 mb-4">
+                        <div class="card card-custom p-4">
+                            <form onsubmit="saveAdsConfig(event)">
+                                <div class="mb-3">
+                                    <label for="ad-section-select" class="form-label fw-semibold">اختر قسم البانر (القسم في التطبيق)</label>
+                                    <select class="form-select" id="ad-section-select" onchange="loadAdsConfig()">
+                                        <option value="ads">الرئيسية (Home Top)</option>
+                                        <option value="banner_matches">قسم المباريات (Matches)</option>
+                                        <option value="banner_movies">قسم الأفلام (Movies)</option>
+                                        <option value="banner_series">قسم المسلسلات (Series)</option>
+                                        <option value="banner_anime">قسم الأنمي (Anime)</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-check form-switch fs-5 mb-3">
+                                    <input class="form-check-input" type="checkbox" id="switch-ads-active">
+                                    <label class="form-check-label fw-bold" for="switch-ads-active">تفعيل البانر الترويجي في التطبيق</label>
+                                </div>
+
+                                <!-- ✅ خاصية اختيار نمط البانر -->
+                                <div class="mb-4 p-3 bg-light rounded-3 border border-danger border-opacity-25">
+                                    <label class="form-label fw-bold text-danger mb-2">
+                                        <i class="fa-solid fa-layer-group me-1"></i> خاصية ونمط عرض البانر (Banner Display Mode)
+                                    </label>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="radio" name="banner-mode" id="mode-image-only" value="image_only" onchange="toggleBannerModeFields()">
+                                        <label class="form-check-label fw-bold text-dark" for="mode-image-only">
+                                            🖼️ بانر صورة فقط (ملء كامل البانر بشكل متناسق)
+                                        </label>
+                                        <div class="form-text">تظهر الصورة فقط على كامل مساحة البانر (Full Banner) بدون بوستر جانبي أو نصوص أو أزرار.</div>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="banner-mode" id="mode-detailed" value="detailed" checked onchange="toggleBannerModeFields()">
+                                        <label class="form-check-label fw-bold text-dark" for="mode-detailed">
+                                            🎬 البانر السابق الكامل (خلفية + بوستر جانبي + عنوان + وصف + زر إجراء)
+                                        </label>
+                                        <div class="form-text">يعرض الخلفية والنصوص والزر والصورة العمودية الجانبية (البوستر).</div>
+                                    </div>
+                                </div>
+
+                                <!-- صورة البانر الرئيسية -->
+                                <div class="mb-3">
+                                    <label for="ad-image-url" class="form-label fw-semibold" id="lbl-ad-image-url">رابط صورة البانر الرئيسية (Banner Image URL)</label>
+                                    <input type="url" class="form-control" id="ad-image-url" placeholder="https://example.com/banner.jpg" required>
+                                    <div class="form-text" id="help-ad-image-url">في وضع "صورة فقط" ستظهر هذه الصورة على كامل البانر بتناسق تام.</div>
+                                </div>
+
+                                <!-- الحقول الخاصة بالوضع الكامل (السابق) -->
+                                <div id="detailed-banner-fields">
+                                    <div class="mb-3">
+                                        <label for="ad-poster-url" class="form-label fw-semibold">رابط البوستر الجانبي (Side Poster URL - اختياري)</label>
+                                        <input type="url" class="form-control" id="ad-poster-url" placeholder="https://example.com/poster.jpg">
+                                        <div class="form-text">الصورة العمودية الصغيرة التي تظهر على جانب البانر في الوضع الكامل فقط.</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="ad-title" class="form-label fw-semibold">عنوان الإعلان</label>
+                                        <input type="text" class="form-control" id="ad-title" placeholder="مثال: 🔥 اشترك الآن في العضوية الممتازة VIP">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="ad-subtitle" class="form-label fw-semibold">وصف الإعلان</label>
+                                        <textarea class="form-control" id="ad-subtitle" rows="2" placeholder="تفاصيل العرض الترويجي..."></textarea>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="ad-action-url" class="form-label fw-semibold">رابط الإجراء عند النقر (URL Action)</label>
+                                        <input type="url" class="form-control" id="ad-action-url" placeholder="https://t.me/zribitv_support">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="ad-btn-text" class="form-label fw-semibold">نص الزر</label>
+                                        <input type="text" class="form-control" id="ad-btn-text" value="عرض الآن">
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-danger-custom fw-bold w-100">
+                                    <i class="fa-solid fa-floppy-disk me-2"></i> حفظ وتحديث الإعلانات فورياً
+                                </button>
+                            </form>
                         </div>
-                        <div class="form-check form-switch fs-5 mb-3">
-                            <input class="form-check-input" type="checkbox" id="switch-ads-active">
-                            <label class="form-check-label fw-bold" for="switch-ads-active">تفعيل البانر الترويجي في التطبيق</label>
+                    </div>
+
+                    <!-- معاينة حية لشكل البانر -->
+                    <div class="col-lg-5 mb-4">
+                        <div class="card card-custom p-4">
+                            <h5 class="fw-bold mb-3"><i class="fa-solid fa-eye me-2"></i> معاينة شكل البانر في التطبيق</h5>
+                            <div id="banner-live-preview" class="rounded-4 overflow-hidden position-relative bg-dark text-white shadow d-flex align-items-center justify-content-center" style="height: 220px; background-size: cover; background-position: center; border: 2px solid #e50914;">
+                                <!-- بوستر جانبي للمعاينة (يظهر في الوضع الكامل) -->
+                                <div id="prev-poster-box" class="position-absolute end-0 top-50 translate-middle-y me-3 d-none" style="width: 85px; height: 130px; background-size: cover; background-position: center; border-radius: 10px; border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.5);"></div>
+                                
+                                <div class="position-absolute bottom-0 start-0 end-0 p-3" id="prev-text-overlay" style="background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);">
+                                    <h6 class="fw-bold mb-1 text-white" id="prev-banner-title">عنوان الإعلان</h6>
+                                    <p class="small mb-2 text-light" id="prev-banner-sub">وصف الإعلان...</p>
+                                    <span class="btn btn-sm btn-danger fw-bold" id="prev-banner-btn">عرض الآن</span>
+                                </div>
+                                <span class="badge bg-dark bg-opacity-75 text-warning position-absolute top-0 start-0 m-2" id="prev-mode-badge">وضع الصورة الكاملة</span>
+                            </div>
+                            <div class="small text-muted mt-3 text-center fw-bold" id="prev-mode-label">النمط الحالي: 🖼️ بانر صورة فقط (كامل البانر)</div>
                         </div>
-                        <div class="mb-3">
-                            <label for="ad-title" class="form-label fw-semibold">عنوان الإعلان</label>
-                            <input type="text" class="form-control" id="ad-title" placeholder="مثال: 🔥 اشترك الآن في العضوية الممتازة VIP">
-                        </div>
-                        <div class="mb-3">
-                            <label for="ad-subtitle" class="form-label fw-semibold">وصف الإعلان</label>
-                            <textarea class="form-control" id="ad-subtitle" rows="2" placeholder="تفاصيل العرض الترويجي..."></textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label for="ad-image-url" class="form-label fw-semibold">رابط صورة الإعلان (اختياري)</label>
-                            <input type="url" class="form-control" id="ad-image-url" placeholder="https://example.com/banner.jpg">
-                        </div>
-                        <div class="mb-3">
-                            <label for="ad-action-url" class="form-label fw-semibold">رابط الإجراء عند النقر (URL Action)</label>
-                            <input type="url" class="form-control" id="ad-action-url" placeholder="https://t.me/zribitv_support">
-                        </div>
-                        <div class="mb-3">
-                            <label for="ad-btn-text" class="form-label fw-semibold">نص الزر</label>
-                            <input type="text" class="form-control" id="ad-btn-text" value="إعراض الآن">
-                        </div>
-                        <button type="submit" class="btn btn-danger-custom fw-bold w-100">
-                            <i class="fa-solid fa-floppy-disk me-2"></i> حفظ وتحديث الإعلانات فورياً
-                        </button>
-                    </form>
+                    </div>
                 </div>
             </div>
 
@@ -745,7 +802,6 @@
                     </button>
                 </div>
 
-                <!-- إحصائيات سريعة للقنوات -->
                 <div class="row g-3 mb-4">
                     <div class="col-md-3">
                         <div class="card card-custom p-3 border-start border-4 border-info">
@@ -774,7 +830,6 @@
                 </div>
 
                 <div class="row">
-                    <!-- نموذج إضافة / تعديل قناة -->
                     <div class="col-lg-4 mb-4">
                         <div class="card card-custom p-4">
                             <h5 class="fw-bold mb-3" id="iptv-form-title">
@@ -806,7 +861,6 @@
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold">رابط البث المباشر (HLS / m3u8 / Direct) *</label>
                                     <input type="url" class="form-control font-monospace" id="iptv-stream-url" placeholder="https://example.com/live/stream.m3u8" required>
-                                    <div class="form-text">يدعم روابط .m3u8 و .mp4 والسيرفرات المباشرة.</div>
                                 </div>
 
                                 <div class="mb-3">
@@ -841,7 +895,6 @@
                         </div>
                     </div>
 
-                    <!-- جدول القنوات المضافة -->
                     <div class="col-lg-8">
                         <div class="card card-custom p-4">
                             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -893,7 +946,7 @@
                             <input type="number" class="form-control" id="pin-match-id" placeholder="رقم المباراة (Match ID)...">
                         </div>
                         <div class="col-md-7">
-                            <input type="text" class="form-control" id="pin-announce-text" placeholder="نص إعلان المطور الرسمي (مثال: ترحيب بالجمهور)...">
+                            <input type="text" class="form-control" id="pin-announce-text" placeholder="نص إعلان المطور الرسمي...">
                         </div>
                         <div class="col-md-2">
                             <button class="btn btn-warning w-100 fw-bold" onclick="pinDeveloperAnnouncement()"><i class="fa-solid fa-thumbtack me-1"></i> تثبيت الإعلان</button>
@@ -928,7 +981,6 @@
                 </div>
                 <div class="card card-custom p-4 mb-4">
                     <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-code me-2"></i> محرر واستيراد محتوى ملف الـ M3U</h5>
-                    <p class="text-muted small">قم بفتح ملف `.m3u` أو `.m3u8` ولصق محتواه النصي هنا، وسيقوم النظام بتفكيك القنوات والشعارات والتصنيفات وإضافتها دفعة واحدة تلقائياً إلى Firestore.</p>
                     <div class="mb-3">
                         <textarea class="form-control font-monospace" id="m3u-raw-content" rows="12" placeholder="#EXTM3U&#10;#EXTINF:-1 tvg-name=&quot;beIN Sports 1&quot; tvg-logo=&quot;https://...&quot; group-title=&quot;beIN Sports&quot;,beIN Sports 1 HD&#10;http://server.com:8080/live/user/pass/1234.m3u8"></textarea>
                     </div>
@@ -1013,8 +1065,11 @@
         document.querySelectorAll('.tab-sec').forEach(el => el.classList.add('d-none'));
         document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
 
-        document.getElementById('sec-' + tab).classList.remove('d-none');
-        document.getElementById('tab-' + tab + '-btn').classList.add('active');
+        const targetSec = document.getElementById('sec-' + tab);
+        if (targetSec) targetSec.classList.remove('d-none');
+        
+        const targetBtn = document.getElementById('tab-' + tab + '-btn');
+        if (targetBtn) targetBtn.classList.add('active');
 
         if (tab === 'comments') loadCommentsModeration();
         if (tab === 'users') loadUsers();
@@ -1024,7 +1079,10 @@
         if (tab === 'servers') loadServerSettings();
         if (tab === 'live-matches') loadLiveStreams();
         if (tab === 'iptv') loadIPTVChannels();
-        if (tab === 'ads') loadAdsConfig();
+        if (tab === 'ads') {
+            loadAdsConfig();
+            toggleBannerModeFields();
+        }
         if (tab === 'predictions') loadPredictions();
         if (tab === 'movie-apis') {
             loadAppSettings();
@@ -1257,12 +1315,6 @@
         if (type === 'goal') {
             document.getElementById('notif-title').value = '⚽ هدف جديد في المباراة!';
             document.getElementById('notif-body').value = 'تم تسجيل هدف جديد في المباراة الآن، اضغط لمشاهدة الإعادة وتفقد التجميع!';
-        } else if (type === 'kickoff') {
-            document.getElementById('notif-title').value = '🔴 انطلق البث المباشر الآن!';
-            document.getElementById('notif-body').value = 'بدأت المباراة حية الآن، اضغط لمشاهدة البث المباشر بجودة عالية بدون تقطيع!';
-        } else if (type === 'lineup') {
-            document.getElementById('notif-title').value = '🚨 التشكيلة الرسمية متوفرة!';
-            document.getElementById('notif-body').value = 'تم إعلان تشكيلة الفريقين الرسمية وتكتيك الملعب، تفقد التشكيلة الآن!';
         } else if (type === 'update') {
             document.getElementById('notif-title').value = '🚀 تحديث جديد متوفر!';
             document.getElementById('notif-body').value = 'قم بتحديث التطبيق الآن للاستمتاع بأحدث الميزات وتحسينات الأداء.';
@@ -1270,6 +1322,8 @@
             document.getElementById('notif-title').value = '🛠️ إشعار صيانة دورية';
             document.getElementById('notif-body').value = 'التطبيق قيد الصيانة المؤقتة لتطوير السيرفرات وسيعود للعمل بأفضل سرعة قريباً.';
         }
+        document.getElementById('preview-title').innerText = document.getElementById('notif-title').value;
+        document.getElementById('preview-body').innerText = document.getElementById('notif-body').value;
     }
 
     async function loadCommentsModeration() {
@@ -1544,7 +1598,6 @@
         } catch (e) { console.error(e); }
     }
 
-    // ✅ دالة توليد OAuth 2.0 Access Token من Service Account
     async function getAccessToken() {
         if (!serviceAccount) throw new Error("لم يتم تكوين Service Account");
 
@@ -1576,7 +1629,6 @@
         throw new Error("فشل الحصول على الـ Token: " + JSON.stringify(data));
     }
 
-    // ✅ إرسال الإشعارات عبر FCM HTTP v1 API
     async function sendNotification(e) {
         e.preventDefault();
         if (!serviceAccount) {
@@ -1637,7 +1689,6 @@
         }
     }
 
-    // 6. تحميل المستخدمين وإدارة الحظر
     let allUsersData = [];
     async function loadUsers() {
         if (!db) {
@@ -1669,7 +1720,7 @@
     function renderUsersTable(users) {
         const tbody = document.getElementById('users-list');
         if (users.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">لا توجد نتائج مطابقة للبحث</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">لا توجد نتائج مطابقة للبحث</td></tr>';
             return;
         }
 
@@ -1746,7 +1797,6 @@
         }
     }
 
-    // 7. عرض سجل تفضيلات ومشاهدات المستخدم
     async function openUserActivityModal(uid, userName) {
         document.getElementById('activityModalTitle').innerText = 'نشاط المستخدم: ' + userName;
         const favList = document.getElementById('modal-fav-list');
@@ -1759,7 +1809,6 @@
         modal.show();
 
         try {
-            // جلب المفضلة
             const favSnap = await db.collection('users').doc(uid).collection('favorites').get();
             if (favSnap.empty) {
                 favList.innerHTML = '<div class="alert alert-light text-center">لا توجد عناصر مفضلة لهذا المستخدم.</div>';
@@ -1780,7 +1829,6 @@
                 favList.innerHTML = html;
             }
 
-            // جلب سجل المشاهدة
             const histSnap = await db.collection('users').doc(uid).collection('history').orderBy('watched_at', 'desc').limit(30).get();
             if (histSnap.empty) {
                 histList.innerHTML = '<div class="alert alert-light text-center">لا يوجد سجل مشاهدة لهذا المستخدم.</div>';
@@ -1806,7 +1854,6 @@
         }
     }
 
-    // 8. تحميل وإدارة البلاغات والشكاوى
     async function loadReports() {
         if (!db) {
             showAlert('يرجى ربط Firebase أولاً في تبويب الإعدادات!', 'warning');
@@ -1885,7 +1932,6 @@
         }
     }
 
-    // 9. إعدادات وضع الصيانة
     async function loadMaintenanceSettings() {
         if (!db) return;
         try {
@@ -1957,6 +2003,25 @@
         }
     }
 
+    async function saveUpdateSettings() {
+        if (!db) {
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
+            return;
+        }
+        const minVersion = document.getElementById('min-version').value.trim();
+        const updateUrl = document.getElementById('update-url').value.trim();
+        try {
+            await db.collection('app_config').doc('app_update').set({
+                min_version: minVersion,
+                update_url: updateUrl,
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            showAlert('تم حفظ إعدادات التحديث بنجاح!', 'success');
+        } catch (err) {
+            showAlert('خطأ: ' + err.message, 'danger');
+        }
+    }
+
     function selectTokenForNotif(token) {
         switchTab('notif');
         document.getElementById('notif-target').value = 'single_token';
@@ -1974,8 +2039,95 @@
         `;
     }
 
-    // 10. إدارة روابط المباريات المباشرة
+    // 10. إدارة روابط المباريات المباشرة + مولّد HLS
     let allLiveStreams = [];
+    let generatedHlsCode = '';
+
+    function generateHlsMasterPlaylist() {
+        const vUrl = document.getElementById('hls-video-url').value.trim();
+        const aUrl = document.getElementById('hls-audio-url').value.trim();
+        const bw = document.getElementById('hls-quality').value;
+
+        if (!vUrl) {
+            showAlert('يرجى إدخال رابط الفيديو أولاً!', 'warning');
+            return;
+        }
+
+        let code = `#EXTM3U\n#EXT-X-VERSION:3\n`;
+        if (aUrl) {
+            code += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Arabic",DEFAULT=YES,AUTOSELECT=YES,URI="${aUrl}"\n`;
+            code += `#EXT-X-STREAM-INF:BANDWIDTH=${bw},RESOLUTION=1280x720,AUDIO="audio"\n${vUrl}\n`;
+        } else {
+            code += `#EXT-X-STREAM-INF:BANDWIDTH=${bw},RESOLUTION=1280x720\n${vUrl}\n`;
+        }
+
+        generatedHlsCode = code;
+        document.getElementById('hls-generated-code').value = code;
+        document.getElementById('hls-output-box').classList.remove('d-none');
+        ['btn-save-hls-iptv', 'btn-save-hls-stream', 'btn-copy-hls', 'btn-download-hls'].forEach(id => {
+            document.getElementById(id).classList.remove('d-none');
+        });
+        showAlert('تم توليد كود Master Playlist بنجاح!', 'success');
+    }
+
+    function copyHlsCode() {
+        if (!generatedHlsCode) return;
+        navigator.clipboard.writeText(generatedHlsCode);
+        showAlert('تم نسخ كود HLS إلى الحافظة!', 'info');
+    }
+
+    function downloadHlsFile() {
+        if (!generatedHlsCode) return;
+        const blob = new Blob([generatedHlsCode], { type: 'application/x-mpegURL' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'master.m3u8';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    async function saveHlsToIptvChannels() {
+        if (!db) {
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
+            return;
+        }
+        const vUrl = document.getElementById('hls-video-url').value.trim();
+        try {
+            await db.collection('iptv_channels').add({
+                name: 'قناة HLS مدمجة',
+                category: 'الرياضية',
+                stream_url: vUrl,
+                quality: 'HD 720p',
+                is_active: true,
+                created_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            showAlert('تم حفظ القناة في IPTV بنجاح!', 'success');
+        } catch (e) {
+            showAlert('خطأ: ' + e.message, 'danger');
+        }
+    }
+
+    async function saveHlsToLiveStreams() {
+        if (!db) {
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
+            return;
+        }
+        const vUrl = document.getElementById('hls-video-url').value.trim();
+        try {
+            await db.collection('live_streams').add({
+                team_name: 'بث HLS مباشر',
+                match_by_team: false,
+                stream_url: vUrl,
+                channel_name: 'HLS Master',
+                is_active: true,
+                created_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            showAlert('تم حفظ البث في المباريات المباشرة بنجاح!', 'success');
+        } catch (e) {
+            showAlert('خطأ: ' + e.message, 'danger');
+        }
+    }
 
     async function loadLiveStreams() {
         if (!db) {
@@ -2148,38 +2300,78 @@
         }
     }
 
-    // 11. إدارة ترقية المستخدمين لـ VIP
-    async function toggleVipUser(uid, currentIsVip) {
-        if (!db) return;
-        try {
-            await db.collection('users').doc(uid).set({
-                is_vip: !currentIsVip,
-                vip_updated_at: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
-
-            showAlert(`تم ${!currentIsVip ? 'ترقية' : 'إلغاء ترقية'} المستخدم إلى VIP 👑 بنجاح!`, 'success');
-            loadUsers();
-        } catch (e) {
-            showAlert('خطأ: ' + e.message, 'danger');
-        }
-    }
-
-    // 12. فحص سلامة السيرفرات
-    async function checkServerHealth(url, id) {
-        try {
-            showAlert('جاري فحص سلامة السيرفر...', 'info');
-            await fetch(url, { method: 'HEAD', mode: 'no-cors' });
-            showAlert('🟢 السيرفر يعمل واستجاب بنجاح!', 'success');
-        } catch (e) {
-            showAlert('🔴 تحذير: تعذر الوصول للسيرفر أو يوجد انقطاع.', 'danger');
-        }
-    }
-
-    // 13. إدارة الإعلانات والبانرات الترويجية (OTA)
+    // =========================================================================
+    // 13. إدارة الإعلانات والبانرات الترويجية (OTA) - المحدثة بنمطين
+    // =========================================================================
     function getSelectedBannerDoc() {
         const sel = document.getElementById('ad-section-select');
         return sel ? sel.value : 'ads';
     }
+
+    function toggleBannerModeFields() {
+        const isImageOnly = document.getElementById('mode-image-only').checked;
+        const detailedFields = document.getElementById('detailed-banner-fields');
+        const lblImg = document.getElementById('lbl-ad-image-url');
+        const helpImg = document.getElementById('help-ad-image-url');
+        const prevModeLabel = document.getElementById('prev-mode-label');
+        const prevModeBadge = document.getElementById('prev-mode-badge');
+
+        if (isImageOnly) {
+            detailedFields.classList.add('d-none');
+            lblImg.innerText = 'رابط صورة البانر الكامل (Full Banner Image URL)';
+            helpImg.innerText = 'ستملأ هذه الصورة كامل مساحة البانر بشكل متناسق (Cover) بدون نصوص أو بوستر جانبي.';
+            prevModeLabel.innerText = 'النمط الحالي: 🖼️ بانر صورة فقط (كامل البانر متناسق)';
+            prevModeBadge.innerText = 'وضع الصورة الكاملة (Image Only)';
+        } else {
+            detailedFields.classList.remove('d-none');
+            lblImg.innerText = 'رابط صورة الخلفية للبانر (Background Image URL)';
+            helpImg.innerText = 'تظهر كخلفية للبانر مع البوستر الجانبي والنصوص والزر.';
+            prevModeLabel.innerText = 'النمط الحالي: 🎬 البانر السابق الكامل (Detailed)';
+            prevModeBadge.innerText = 'وضع البانر الكامل (Detailed)';
+        }
+        updateBannerPreview();
+    }
+
+    function updateBannerPreview() {
+        const isImageOnly = document.getElementById('mode-image-only').checked;
+        const imageUrl = document.getElementById('ad-image-url').value.trim();
+        const posterUrl = document.getElementById('ad-poster-url').value.trim();
+        const title = document.getElementById('ad-title').value.trim() || 'عنوان الإعلان';
+        const subtitle = document.getElementById('ad-subtitle').value.trim() || 'وصف الإعلان...';
+        const btnText = document.getElementById('ad-btn-text').value.trim() || 'عرض الآن';
+
+        const preview = document.getElementById('banner-live-preview');
+        const posterBox = document.getElementById('prev-poster-box');
+        const textOverlay = document.getElementById('prev-text-overlay');
+
+        if (imageUrl) {
+            preview.style.backgroundImage = `url('${imageUrl}')`;
+        } else {
+            preview.style.backgroundImage = 'linear-gradient(135deg, #1e293b, #0f172a)';
+        }
+
+        if (isImageOnly) {
+            textOverlay.classList.add('d-none');
+            posterBox.classList.add('d-none');
+        } else {
+            textOverlay.classList.remove('d-none');
+            document.getElementById('prev-banner-title').innerText = title;
+            document.getElementById('prev-banner-sub').innerText = subtitle;
+            document.getElementById('prev-banner-btn').innerText = btnText;
+
+            if (posterUrl) {
+                posterBox.style.backgroundImage = `url('${posterUrl}')`;
+                posterBox.classList.remove('d-none');
+            } else {
+                posterBox.classList.add('d-none');
+            }
+        }
+    }
+
+    ['ad-image-url', 'ad-poster-url', 'ad-title', 'ad-subtitle', 'ad-btn-text'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', updateBannerPreview);
+    });
 
     async function loadAdsConfig() {
         if (!db) return;
@@ -2189,19 +2381,32 @@
             if (doc.exists) {
                 const data = doc.data();
                 document.getElementById('switch-ads-active').checked = data.is_enabled === true;
+                
+                // تحديد النمط (افتراضياً detailed للتوافق مع البيانات القديمة)
+                const mode = data.banner_mode || 'detailed';
+                if (mode === 'image_only') {
+                    document.getElementById('mode-image-only').checked = true;
+                } else {
+                    document.getElementById('mode-detailed').checked = true;
+                }
+
+                document.getElementById('ad-image-url').value = data.image_url || '';
+                document.getElementById('ad-poster-url').value = data.poster_url || '';
                 document.getElementById('ad-title').value = data.banner_title || '';
                 document.getElementById('ad-subtitle').value = data.banner_subtitle || '';
-                document.getElementById('ad-image-url').value = data.image_url || '';
                 document.getElementById('ad-action-url').value = data.action_url || '';
                 document.getElementById('ad-btn-text').value = data.button_text || 'عرض الآن';
             } else {
                 document.getElementById('switch-ads-active').checked = false;
+                document.getElementById('mode-detailed').checked = true;
+                document.getElementById('ad-image-url').value = '';
+                document.getElementById('ad-poster-url').value = '';
                 document.getElementById('ad-title').value = '';
                 document.getElementById('ad-subtitle').value = '';
-                document.getElementById('ad-image-url').value = '';
                 document.getElementById('ad-action-url').value = '';
                 document.getElementById('ad-btn-text').value = 'عرض الآن';
             }
+            toggleBannerModeFields();
         } catch (e) { console.error(e); }
     }
 
@@ -2213,290 +2418,136 @@
         }
         const docId = getSelectedBannerDoc();
         const isEnabled = document.getElementById('switch-ads-active').checked;
+        const bannerMode = document.getElementById('mode-image-only').checked ? 'image_only' : 'detailed';
+        const imageUrl = document.getElementById('ad-image-url').value.trim();
+        const posterUrl = document.getElementById('ad-poster-url').value.trim();
         const title = document.getElementById('ad-title').value.trim();
         const subtitle = document.getElementById('ad-subtitle').value.trim();
-        const imageUrl = document.getElementById('ad-image-url').value.trim();
         const actionUrl = document.getElementById('ad-action-url').value.trim();
         const btnText = document.getElementById('ad-btn-text').value.trim();
+
+        if (!imageUrl) {
+            showAlert('يرجى إدخال رابط صورة البانر!', 'warning');
+            return;
+        }
 
         try {
             await db.collection('app_config').doc(docId).set({
                 is_enabled: isEnabled,
-                banner_title: title,
-                banner_subtitle: subtitle,
+                banner_mode: bannerMode, // 'image_only' أو 'detailed'
                 image_url: imageUrl,
+                poster_url: bannerMode === 'detailed' ? posterUrl : '',
+                banner_title: bannerMode === 'detailed' ? title : '',
+                banner_subtitle: bannerMode === 'detailed' ? subtitle : '',
                 action_url: actionUrl,
-                button_text: btnText,
+                button_text: bannerMode === 'detailed' ? btnText : '',
                 updated_at: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
 
             showAlert('تم حفظ بانر القسم وتحديثه في التطبيق بنجاح!', 'success');
-        } catch (e) {
-            showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
+        } catch (err) {
+            showAlert('فشل الحفظ: ' + err.message, 'danger');
         }
     }
 
-    function generateHlsMasterPlaylist() {
-        const videoUrl = document.getElementById('hls-video-url').value.trim();
-        const audioUrl = document.getElementById('hls-audio-url').value.trim();
-        const bandwidth = document.getElementById('hls-quality').value || '1750000';
-
-        if (!videoUrl) {
-            alert('الرجاء إدخال رابط مسار الفيديو (.m3u8) أولاً!');
-            return;
-        }
-
-        let code = `#EXTM3U\n#EXT-X-VERSION:6\n\n`;
-
-        if (audioUrl) {
-            code += `# ربط مسار الصوت العربي\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-group",NAME="Arabic",DEFAULT=YES,AUTOSELECT=YES,URI="${audioUrl}"\n\n`;
-            code += `# ربط مسار الفيديو بمجموعة الصوت أعلاه\n#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},CODECS="avc1.640028,mp4a.40.2",AUDIO="audio-group"\n${videoUrl}\n`;
-        } else {
-            code += `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},CODECS="avc1.640028,mp4a.40.2"\n${videoUrl}\n`;
-        }
-
-        document.getElementById('hls-generated-code').value = code;
-        document.getElementById('hls-output-box').classList.remove('d-none');
-        document.getElementById('btn-copy-hls').classList.remove('d-none');
-        document.getElementById('btn-download-hls').classList.remove('d-none');
-        if (document.getElementById('btn-save-hls-iptv')) document.getElementById('btn-save-hls-iptv').classList.remove('d-none');
-        if (document.getElementById('btn-save-hls-stream')) document.getElementById('btn-save-hls-stream').classList.remove('d-none');
-
-        if (document.getElementById('live-stream-url')) {
-            document.getElementById('live-stream-url').value = videoUrl;
-        }
-
-        showAlert('تم توليد كود Master Playlist (.m3u8) بنجاح!', 'success');
-    }
-
-    function copyHlsCode() {
-        const code = document.getElementById('hls-generated-code').value;
-        if (!code) return;
-        navigator.clipboard.writeText(code).then(() => {
-            showAlert('تم نسخ كود الـ Master Playlist إلى الحافظة بنجاح 📋', 'success');
-        });
-    }
-
-    function downloadHlsFile() {
-        const code = document.getElementById('hls-generated-code').value;
-        if (!code) return;
-        const blob = new Blob([code], { type: 'application/x-mpegURL' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'master.m3u8';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }
-
-    async function saveHlsToIptvChannels() {
-        const code = document.getElementById('hls-generated-code').value;
-        if (!code) {
-            alert('قم بتوليد كود الـ Master Playlist أولاً!');
-            return;
-        }
-
-        const name = prompt('أدخل اسم القناة (مثال: MBC 1 HD أو beIN Sports 1):');
-        if (!name || !name.trim()) return;
-
-        const category = prompt('أدخل التصنيف (مثال: beIN Sports / SSC Sports / عام):', 'beIN Sports') || 'عام';
-        const dataUri = 'data:application/x-mpegURL;base64,' + btoa(unescape(encodeURIComponent(code)));
-
-        try {
-            await db.collection('iptv_channels').add({
-                name: name.trim(),
-                stream_url: dataUri,
-                category: category.trim(),
-                quality: 'HD',
-                is_active: true,
-                created_at: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            showAlert(`تم إضافة القناة "${name}" بنجاح مع كود الصوت والفيديو المدمج لـ Firestore!`, 'success');
-            if (typeof loadIPTVChannels === 'function') loadIPTVChannels();
-        } catch (e) {
-            showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
-        }
-    }
-
-    async function saveHlsToLiveStreams() {
-        const code = document.getElementById('hls-generated-code').value;
-        if (!code) {
-            alert('قم بتوليد كود الـ Master Playlist أولاً!');
-            return;
-        }
-
-        const teamName = prompt('أدخل اسم الفريق أو المباراة (مثال: Real Madrid أو Chelsea):');
-        if (!teamName || !teamName.trim()) return;
-
-        const dataUri = 'data:application/x-mpegURL;base64,' + btoa(unescape(encodeURIComponent(code)));
-
-        try {
-            await db.collection('live_streams').add({
-                team_name: teamName.trim(),
-                stream_url: dataUri,
-                match_by_team: true,
-                is_active: true,
-                created_at: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            showAlert(`تم إضافة رابط البث المدمج للمباراة "${teamName}" بنجاح لـ Firestore!`, 'success');
-            if (typeof loadLiveStreams === 'function') loadLiveStreams();
-        } catch (e) {
-            showAlert('خطأ أثناء الحفظ: ' + e.message, 'danger');
-        }
-    }
-
-    // 14. تحميل توقعات المباريات (Predict & Win)
+    // 14. إدارة التوقعات (Predictions)
     async function loadPredictions() {
-        if (!db) {
-            showAlert('يرجى ربط Firebase أولاً في الإعدادات!', 'warning');
-            return;
-        }
+        if (!db) return;
         const tbody = document.getElementById('predictions-list');
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i> جاري تحميل التوقعات...</td></tr>';
-
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">جاري التحميل...</td></tr>';
         try {
-            const snapshot = await db.collection('predictions').orderBy('created_at', 'desc').limit(50).get();
-            if (snapshot.empty) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد توقعات مسجلة حتى الآن</td></tr>';
+            const snap = await db.collection('predictions').orderBy('created_at', 'desc').limit(50).get();
+            if (snap.empty) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد توقعات مسجلة حالياً</td></tr>';
                 return;
             }
-
             let html = '';
-            let index = 1;
-            snapshot.forEach(doc => {
-                const data = doc.data();
-                const dateStr = data.created_at ? new Date(data.created_at.seconds * 1000).toLocaleString('ar-EG') : 'غير محدد';
-                let predText = data.prediction || '';
-                if (predText === 'home') predText = (data.home_name || 'الفريق أ') + ' (فوز)';
-                else if (predText === 'away') predText = (data.away_name || 'الفريق ب') + ' (فوز)';
-                else if (predText === 'draw') predText = 'تعادل (X)';
-                else if (data.home_pred !== undefined && data.away_pred !== undefined) {
-                    predText = `${data.home_pred} - ${data.away_pred}`;
-                } else {
-                    predText = 'توقع مسجل';
-                }
-
-                html += `
-                    <tr>
-                        <td>${index++}</td>
-                        <td class="fw-bold text-primary">${data.user_email || data.user_id || 'مستخدم'}</td>
-                        <td class="fw-bold">${data.home_name || 'الفريق 1'} × ${data.away_name || 'الفريق 2'}</td>
-                        <td><span class="badge bg-warning text-dark fs-6">🏆 ${predText}</span></td>
-                        <td class="small text-muted">${dateStr}</td>
-                    </tr>
-                `;
+            let idx = 1;
+            snap.forEach(doc => {
+                const d = doc.data();
+                const dateStr = d.created_at ? new Date(d.created_at.seconds * 1000).toLocaleString('ar-EG') : '-';
+                html += `<tr>
+                    <td>${idx++}</td>
+                    <td>${d.user_name || d.user_id || 'مستخدم'}</td>
+                    <td>${d.match_title || d.match_id || '-'}</td>
+                    <td><span class="badge bg-warning text-dark">${d.prediction || '-'}</span></td>
+                    <td class="small text-muted">${dateStr}</td>
+                </tr>`;
             });
             tbody.innerHTML = html;
         } catch (e) {
-            console.error(e);
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">خطأ: ' + e.message + '</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">خطأ: ${e.message}</td></tr>`;
         }
     }
 
-    // 15. إدارة دليل القنوات المباشرة (IPTV Channels)
+    // 15. إدارة قنوات IPTV
     let allIPTVChannels = [];
 
     async function loadIPTVChannels() {
         if (!db) {
-            showAlert('يرجى ربط Firebase أولاً في الإعدادات!', 'warning');
+            showAlert('يرجى ربط Firebase أولاً في تبويب الإعدادات!', 'warning');
             return;
         }
         const tbody = document.getElementById('iptv-channels-list');
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i> جاري تحميل القنوات المباشرة...</td></tr>';
-
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">جاري تحميل القنوات...</td></tr>';
         try {
-            const snapshot = await db.collection('iptv_channels').get();
-            if (snapshot.empty) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد قنوات مباشرة مضافة حتى الآن</td></tr>';
-                updateIPTVStats([]);
-                return;
-            }
-
+            const snap = await db.collection('iptv_channels').get();
             allIPTVChannels = [];
-            snapshot.forEach(doc => {
+            snap.forEach(doc => {
                 allIPTVChannels.push({ id: doc.id, ...doc.data() });
             });
-
-            updateIPTVStats(allIPTVChannels);
+            updateIPTVStats();
             filterIPTVTable();
         } catch (e) {
-            console.error(e);
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">خطأ في جلب القنوات: ' + e.message + '</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">خطأ: ${e.message}</td></tr>`;
         }
     }
 
-    function updateIPTVStats(channels) {
-        const total = channels.length;
-        const active = channels.filter(c => c.is_active !== false).length;
-        const bein = channels.filter(c => (c.category || '').includes('beIN')).length;
-        const ssc = channels.filter(c => (c.category || '').includes('SSC') || (c.category || '').includes('Abu Dhabi')).length;
-
-        document.getElementById('stat-iptv-total').innerText = total;
-        document.getElementById('stat-iptv-active').innerText = active;
-        document.getElementById('stat-iptv-bein').innerText = bein;
-        document.getElementById('stat-iptv-ssc').innerText = ssc;
+    function updateIPTVStats() {
+        document.getElementById('stat-iptv-total').innerText = allIPTVChannels.length;
+        document.getElementById('stat-iptv-active').innerText = allIPTVChannels.filter(c => c.is_active !== false).length;
+        document.getElementById('stat-iptv-bein').innerText = allIPTVChannels.filter(c => (c.category || '').includes('beIN')).length;
+        document.getElementById('stat-iptv-ssc').innerText = allIPTVChannels.filter(c => (c.category || '').includes('SSC') || (c.category || '').includes('Abu Dhabi')).length;
     }
 
     function filterIPTVTable() {
-        const selectedCat = document.getElementById('iptv-filter-category').value;
-        let filtered = allIPTVChannels;
-        if (selectedCat !== 'ALL') {
-            filtered = allIPTVChannels.filter(c => c.category === selectedCat);
-        }
-        renderIPTVChannelsTable(filtered);
-    }
-
-    function renderIPTVChannelsTable(channels) {
+        const cat = document.getElementById('iptv-filter-category').value;
+        const filtered = cat === 'ALL' ? allIPTVChannels : allIPTVChannels.filter(c => c.category === cat);
         const tbody = document.getElementById('iptv-channels-list');
-        if (channels.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد قنوات مطابقة للتصنيف المختار</td></tr>';
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد قنوات في هذا التصنيف</td></tr>';
             return;
         }
-
         let html = '';
-        let index = 1;
-        channels.forEach(ch => {
-            const isActive = ch.is_active !== false;
-            const logoHtml = ch.logo_url
-                ? `<img src="${ch.logo_url}" alt="${ch.name}" class="rounded me-2" style="width: 36px; height: 36px; object-fit: contain; background: #000; padding: 2px;" onerror="this.src='https://via.placeholder.com/36?text=TV'">`
-                : `<i class="fa-solid fa-tv text-info fs-4 me-2"></i>`;
-
-            html += `
-                <tr>
-                    <td>${index++}</td>
-                    <td>
-                        <div class="d-flex align-items-center">
-                            ${logoHtml}
-                            <div>
-                                <div class="fw-bold text-dark">${ch.name || 'بدون اسم'}</div>
-                                <div class="small text-muted font-monospace text-truncate" style="max-width: 220px;">${ch.stream_url || ''}</div>
-                            </div>
+        let idx = 1;
+        filtered.forEach(ch => {
+            const active = ch.is_active !== false;
+            html += `<tr>
+                <td>${idx++}</td>
+                <td>
+                    <div class="d-flex align-items-center">
+                        ${ch.logo_url ? `<img src="${ch.logo_url}" class="me-2 rounded" style="width:36px;height:36px;object-fit:contain;">` : '<i class="fa-solid fa-tv me-2 text-secondary"></i>'}
+                        <div>
+                            <div class="fw-bold">${ch.name || ''}</div>
+                            <div class="small text-muted text-truncate" style="max-width:180px;">${ch.stream_url || ''}</div>
                         </div>
-                    </td>
-                    <td>
-                        <span class="badge bg-primary me-1">${ch.category || 'عام'}</span>
-                        <span class="badge bg-dark">${ch.quality || 'HD'}</span>
-                    </td>
-                    <td>
-                        ${isActive ? '<span class="badge bg-success">🟢 نشطة</span>' : '<span class="badge bg-secondary">⚪ معطلة</span>'}
-                    </td>
-                    <td>
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn ${isActive ? 'btn-warning' : 'btn-success'}" title="${isActive ? 'تعطيل' : 'تفعيل'}" onclick="toggleIPTVChannelActive('${ch.id}', ${isActive})">
-                                ${isActive ? '<i class="fa-solid fa-pause"></i>' : '<i class="fa-solid fa-play"></i>'}
-                            </button>
-                            <button class="btn btn-outline-primary" title="تعديل" onclick="editIPTVChannel('${ch.id}')">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button class="btn btn-outline-danger" title="حذف" onclick="deleteIPTVChannel('${ch.id}')">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
+                    </div>
+                </td>
+                <td>
+                    <span class="badge bg-info text-dark">${ch.category || 'عام'}</span>
+                    <span class="badge bg-secondary">${ch.quality || 'HD'}</span>
+                </td>
+                <td>${active ? '<span class="badge bg-success">🟢 نشط</span>' : '<span class="badge bg-danger">🔴 متوقف</span>'}</td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn ${active ? 'btn-warning' : 'btn-success'}" onclick="toggleIPTVChannelActive('${ch.id}', ${active})">
+                            <i class="fa-solid ${active ? 'fa-pause' : 'fa-play'}"></i>
+                        </button>
+                        <button class="btn btn-outline-primary" onclick="editIPTVChannel('${ch.id}')"><i class="fa-solid fa-pen"></i></button>
+                        <button class="btn btn-outline-danger" onclick="deleteIPTVChannel('${ch.id}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </td>
+            </tr>`;
         });
         tbody.innerHTML = html;
     }
@@ -2504,37 +2555,28 @@
     async function saveIPTVChannel(e) {
         e.preventDefault();
         if (!db) {
-            showAlert('يرجى ربط Firebase أولاً في الإعدادات!', 'warning');
+            showAlert('يرجى ربط Firebase أولاً!', 'warning');
             return;
         }
         const id = document.getElementById('iptv-channel-id').value;
-        const name = document.getElementById('iptv-channel-name').value.trim();
-        const category = document.getElementById('iptv-channel-category').value;
-        const streamUrl = document.getElementById('iptv-stream-url').value.trim();
-        const logoUrl = document.getElementById('iptv-logo-url').value.trim();
-        const quality = document.getElementById('iptv-channel-quality').value;
-        const isActive = document.getElementById('iptv-channel-active').checked;
-
+        const payload = {
+            name: document.getElementById('iptv-channel-name').value.trim(),
+            category: document.getElementById('iptv-channel-category').value,
+            stream_url: document.getElementById('iptv-stream-url').value.trim(),
+            logo_url: document.getElementById('iptv-logo-url').value.trim(),
+            quality: document.getElementById('iptv-channel-quality').value,
+            is_active: document.getElementById('iptv-channel-active').checked,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
         try {
-            const payload = {
-                name: name,
-                category: category,
-                stream_url: streamUrl,
-                logo_url: logoUrl,
-                quality: quality,
-                is_active: isActive,
-                updated_at: firebase.firestore.FieldValue.serverTimestamp()
-            };
-
             if (id) {
                 await db.collection('iptv_channels').doc(id).update(payload);
-                showAlert('تم تحديث بيانات القناة بنجاح!', 'success');
+                showAlert('تم تحديث القناة بنجاح!', 'success');
             } else {
                 payload.created_at = firebase.firestore.FieldValue.serverTimestamp();
                 await db.collection('iptv_channels').add(payload);
-                showAlert('تم إضافة القناة المباشرة بنجاح!', 'success');
+                showAlert('تم إضافة القناة بنجاح!', 'success');
             }
-
             resetIPTVChannelForm();
             loadIPTVChannels();
         } catch (err) {
@@ -2545,7 +2587,6 @@
     function editIPTVChannel(id) {
         const ch = allIPTVChannels.find(c => c.id === id);
         if (!ch) return;
-
         document.getElementById('iptv-channel-id').value = ch.id;
         document.getElementById('iptv-channel-name').value = ch.name || '';
         document.getElementById('iptv-channel-category').value = ch.category || 'beIN Sports';
@@ -2553,19 +2594,17 @@
         document.getElementById('iptv-logo-url').value = ch.logo_url || '';
         document.getElementById('iptv-channel-quality').value = ch.quality || 'HD 720p';
         document.getElementById('iptv-channel-active').checked = ch.is_active !== false;
-
-        document.getElementById('iptv-form-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-warning me-2"></i> تعديل القناة المباشرة';
-        document.getElementById('btn-save-iptv').innerHTML = '<i class="fa-solid fa-check me-2"></i> تحديث القناة';
+        document.getElementById('iptv-form-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-primary me-2"></i> تعديل القناة';
+        document.getElementById('btn-save-iptv').innerHTML = '<i class="fa-solid fa-check me-1"></i> تحديث القناة';
         document.getElementById('btn-cancel-iptv').classList.remove('d-none');
     }
 
     function resetIPTVChannelForm() {
-        document.getElementById('iptv-channel-id').value = '';
         document.getElementById('iptv-channel-form').reset();
+        document.getElementById('iptv-channel-id').value = '';
         document.getElementById('iptv-channel-active').checked = true;
-
         document.getElementById('iptv-form-title').innerHTML = '<i class="fa-solid fa-plus-circle text-success me-2"></i> إضافة قناة جديدة';
-        document.getElementById('btn-save-iptv').innerHTML = '<i class="fa-solid fa-floppy-disk me-2"></i> حفظ القناة';
+        document.getElementById('btn-save-iptv').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> حفظ القناة';
         document.getElementById('btn-cancel-iptv').classList.add('d-none');
     }
 
@@ -2576,7 +2615,6 @@
                 is_active: !currentActive,
                 updated_at: firebase.firestore.FieldValue.serverTimestamp()
             });
-            showAlert(`تم ${!currentActive ? 'تفعيل' : 'تعطيل'} القناة!`, 'info');
             loadIPTVChannels();
         } catch (e) {
             showAlert('خطأ: ' + e.message, 'danger');
@@ -2584,7 +2622,7 @@
     }
 
     async function deleteIPTVChannel(id) {
-        if (!db || !confirm('هل أنت تأكد من حذف هذه القناة المباشرة؟')) return;
+        if (!db || !confirm('هل أنت متأكد من حذف هذه القناة؟')) return;
         try {
             await db.collection('iptv_channels').doc(id).delete();
             showAlert('تم حذف القناة بنجاح!', 'info');
@@ -2594,7 +2632,11 @@
         }
     }
 
-    window.onload = loadSavedConfig;
+    // تحميل الإعدادات المحفوظة عند بدء التشغيل
+    window.addEventListener('DOMContentLoaded', () => {
+        loadSavedConfig();
+        toggleBannerModeFields();
+    });
 </script>
 </body>
 </html>
